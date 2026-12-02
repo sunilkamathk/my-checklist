@@ -2,1702 +2,599 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>My Checklist</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>India Trip Checklist</title>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 8px;
-            font-size: 14px;
-        }
-
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 12px;
-            padding: 12px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        }
-
-        h1 {
-            text-align: center;
-            color: #667eea;
-            margin-bottom: 4px;
-            font-size: 1.5em;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
-        }
-
-        .subtitle {
-            text-align: center;
-            color: #666;
-            margin-bottom: 8px;
-            font-size: 0.75em;
-        }
-
-        /* Sync Status */
-        .sync-status {
-            text-align: center;
-            padding: 4px;
-            margin-bottom: 8px;
-            border-radius: 6px;
-            font-weight: 500;
-            font-size: 0.7em;
-            background: #e8f5e9;
-            color: #2e7d32;
-        }
-
-        .sync-status.syncing {
-            background: #fff3e0;
-            color: #ef6c00;
-        }
-
-        .sync-status.error {
-            background: #ffebee;
-            color: #c62828;
-        }
-
-        /* Date & Time Section */
-        .info-section {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-radius: 8px;
-            padding: 8px;
-            margin-bottom: 8px;
-            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
-        }
-
-        .datetime {
-            text-align: center;
-            color: white;
-        }
-
-        .datetime-large {
-            font-size: 0.9em;
-            font-weight: bold;
-            margin-bottom: 2px;
-        }
-
-        #currentTime {
-            font-size: 0.75em;
-            opacity: 0.95;
-        }
-
-        /* Drag Hint */
-        .drag-hint {
-            background: #fff9c4;
-            border-left: 3px solid #fbc02d;
-            padding: 6px 8px;
-            margin-bottom: 8px;
-            border-radius: 4px;
-            font-size: 0.65em;
-            color: #555;
-        }
-
-        /* Add Category Section */
-        .add-category-section {
-            background: #f0f4ff;
-            border-radius: 8px;
-            padding: 8px;
-            margin-bottom: 8px;
-            border: 1px dashed #667eea;
-        }
-
-        .add-category-title {
-            font-size: 0.85em;
-            font-weight: bold;
-            color: #667eea;
-            margin-bottom: 6px;
-        }
-
-        .add-category-form {
-            display: flex;
-            gap: 6px;
-        }
-
-        .add-category-input {
-            flex: 1;
-            padding: 6px 8px;
-            border: 1px solid #667eea;
-            border-radius: 6px;
-            font-size: 0.8em;
-            outline: none;
-            transition: all 0.3s;
-        }
-
-        .add-category-input:focus {
-            border-color: #764ba2;
-            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
-        }
-
-        .add-category-btn {
-            padding: 6px 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            border-radius: 6px;
-            font-size: 0.75em;
-            font-weight: bold;
-            cursor: pointer;
-            transition: transform 0.2s;
-            white-space: nowrap;
-        }
-
-        .add-category-btn:hover {
-            transform: translateY(-1px);
-        }
-
-        .add-category-btn:active {
-            transform: translateY(0);
-        }
-
-        /* Add Item Section */
-        .add-item-section {
-            background: #f0fff4;
-            border-radius: 8px;
-            padding: 8px;
-            margin-bottom: 8px;
-            border: 1px dashed #48bb78;
-        }
-
-        .add-item-title {
-            font-size: 0.85em;
-            font-weight: bold;
-            color: #48bb78;
-            margin-bottom: 6px;
-        }
-
-        .add-item-form {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-        }
-
-        .add-item-input {
-            flex: 1;
-            min-width: 120px;
-            padding: 6px 8px;
-            border: 1px solid #48bb78;
-            border-radius: 6px;
-            font-size: 0.8em;
-            outline: none;
-            transition: all 0.3s;
-        }
-
-        .add-item-input:focus {
-            border-color: #38a169;
-            box-shadow: 0 0 0 2px rgba(72, 187, 120, 0.1);
-        }
-
-        .add-item-select {
-            padding: 6px 8px;
-            border: 1px solid #48bb78;
-            border-radius: 6px;
-            font-size: 0.8em;
-            outline: none;
-            background: white;
-            cursor: pointer;
-            transition: all 0.3s;
-        }
-
-        .add-item-select:focus {
-            border-color: #38a169;
-            box-shadow: 0 0 0 2px rgba(72, 187, 120, 0.1);
-        }
-
-        .add-item-btn {
-            padding: 6px 12px;
-            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
-            color: white;
-            border: none;
-            border-radius: 6px;
-            font-size: 0.75em;
-            font-weight: bold;
-            cursor: pointer;
-            transition: transform 0.2s;
-            white-space: nowrap;
-        }
-
-        .add-item-btn:hover {
-            transform: translateY(-1px);
-        }
-
-        .add-item-btn:active {
-            transform: translateY(0);
-        }
-
-        /* Search Section */
-        .search-section {
-            background: #fff5f5;
-            border-radius: 8px;
-            padding: 8px;
-            margin-bottom: 8px;
-            border: 1px dashed #fc8181;
-        }
-
-        .search-title {
-            font-size: 0.85em;
-            font-weight: bold;
-            color: #fc8181;
-            margin-bottom: 6px;
-        }
-
-        .search-container {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-
-        .search-input {
-            flex: 1;
-            padding: 6px 30px 6px 8px;
-            border: 1px solid #fc8181;
-            border-radius: 6px;
-            font-size: 0.8em;
-            outline: none;
-            transition: all 0.3s;
-        }
-
-        .search-input:focus {
-            border-color: #f56565;
-            box-shadow: 0 0 0 2px rgba(252, 129, 129, 0.1);
-        }
-
-        .clear-search {
-            position: absolute;
-            right: 6px;
-            background: #fc8181;
-            color: white;
-            border: none;
-            border-radius: 50%;
-            width: 20px;
-            height: 20px;
-            cursor: pointer;
-            font-size: 0.75em;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s;
-        }
-
-        .clear-search:hover {
-            background: #f56565;
-            transform: scale(1.1);
-        }
-
-        .search-results {
-            margin-top: 6px;
-            padding: 6px;
-            border-radius: 4px;
-            font-size: 0.7em;
-            display: none;
-        }
-
-        .search-results.active {
-            display: block;
-            background: #c6f6d5;
-            color: #22543d;
-        }
-
-        .search-results.no-results {
-            display: block;
-            background: #fed7d7;
-            color: #742a2a;
-        }
-
-        /* Section Styles */
-        .section {
-            background: #f8f9fa;
-            border-radius: 8px;
-            padding: 8px;
-            margin-bottom: 8px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            transition: all 0.3s ease;
-        }
-
-        .section.drag-over {
-            background: #e3f2fd;
-            border: 1px dashed #2196f3;
-            transform: scale(1.01);
-        }
-
-        .section.collapsed .checklist {
-            display: none;
-        }
-
-        .section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-            cursor: pointer;
-        }
-
-        .section-title-container {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex: 1;
-        }
-
-        .section h2 {
-            color: #333;
-            font-size: 1em;
-            margin: 0;
-        }
-
-        .section-title-input {
-            font-size: 1em;
-            font-weight: bold;
-            padding: 4px 6px;
-            border: 1px solid #667eea;
-            border-radius: 4px;
-            outline: none;
-            flex: 1;
-        }
-
-        .section-actions {
-            display: flex;
-            gap: 4px;
-        }
-
-        .section-edit-btn,
-        .section-delete-btn,
-        .section-save-btn,
-        .section-cancel-btn {
-            padding: 4px 8px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 0.75em;
-            font-weight: bold;
-            transition: all 0.2s;
-        }
-
-        .section-edit-btn {
-            background: #ffd700;
-            color: #333;
-        }
-
-        .section-edit-btn:hover {
-            background: #ffed4e;
-        }
-
-        .section-delete-btn {
-            background: #ff6b6b;
-            color: white;
-        }
-
-        .section-delete-btn:hover {
-            background: #ff5252;
-        }
-
-        .section-save-btn {
-            background: #48bb78;
-            color: white;
-        }
-
-        .section-save-btn:hover {
-            background: #38a169;
-        }
-
-        .section-cancel-btn {
-            background: #cbd5e0;
-            color: #333;
-        }
-
-        .section-cancel-btn:hover {
-            background: #a0aec0;
-        }
-
-        .section-progress {
-            background: #667eea;
-            color: white;
-            padding: 4px 8px;
-            border-radius: 12px;
-            font-weight: bold;
-            font-size: 0.7em;
-            white-space: nowrap;
-        }
-
-        .section-progress-bar {
-            height: 6px;
-            background: #e0e0e0;
-            border-radius: 6px;
-            overflow: hidden;
-            margin-bottom: 6px;
-            position: relative;
-        }
-
-        .section-progress-bar::after {
-            content: attr(data-progress);
-            position: absolute;
-            right: 6px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 0.6em;
-            color: #666;
-            font-weight: bold;
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
-
-        .section-progress-bar.has-progress::after {
-            opacity: 1;
-        }
-
-        .section-progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
-            transition: width 0.5s ease;
-            border-radius: 6px;
-        }
-
-        .checklist {
-            list-style: none;
-        }
-
-        .checklist-item {
-            background: white;
-            padding: 6px 8px;
-            margin-bottom: 4px;
-            border-radius: 6px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: all 0.3s ease;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-            cursor: move;
-        }
-
-        .checklist-item:hover {
-            transform: translateX(3px);
-            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
-        }
-
-        .checklist-item:hover .item-actions {
-            opacity: 1;
-        }
-
-        .checklist-item.dragging {
-            opacity: 0.5;
-            transform: rotate(1deg);
-        }
-
-        .checklist-item.hidden {
-            display: none;
-        }
-
-        .checklist-item.highlight {
-            background: #fff9c4;
-            border: 1px solid #fbc02d;
-        }
-
-        .checklist-item.editing {
-            background: #e3f2fd;
-        }
-
-        .drag-handle {
-            color: #999;
-            cursor: grab;
-            font-size: 0.9em;
-            user-select: none;
-        }
-
-        .drag-handle:active {
-            cursor: grabbing;
-        }
-
-        .checklist-item input[type="checkbox"] {
-            width: 16px;
-            height: 16px;
-            cursor: pointer;
-            accent-color: #667eea;
-            flex-shrink: 0;
-        }
-
-        .checklist-item label {
-            flex: 1;
-            cursor: pointer;
-            font-size: 0.8em;
-            color: #333;
-            transition: all 0.3s;
-            line-height: 1.2;
-        }
-
-        .checklist-item.checked label {
-            text-decoration: line-through;
-            color: #999;
-        }
-
-        .checklist-item.checked {
-            background: #f0f0f0;
-        }
-
-        /* Item Actions */
-        .item-actions {
-            display: flex;
-            gap: 3px;
-            opacity: 0;
-            transition: opacity 0.2s;
-        }
-
-        .item-edit-btn,
-        .item-delete-btn,
-        .item-save-btn,
-        .item-cancel-btn {
-            padding: 2px 6px;
-            border: none;
-            border-radius: 3px;
-            cursor: pointer;
-            font-size: 0.7em;
-            font-weight: bold;
-            transition: all 0.2s;
-        }
-
-        .item-edit-btn {
-            background: #ffd700;
-            color: #333;
-        }
-
-        .item-edit-btn:hover {
-            background: #ffed4e;
-        }
-
-        .item-delete-btn {
-            background: #ff6b6b;
-            color: white;
-        }
-
-        .item-delete-btn:hover {
-            background: #ff5252;
-        }
-
-        .item-save-btn {
-            background: #48bb78;
-            color: white;
-        }
-
-        .item-save-btn:hover {
-            background: #38a169;
-        }
-
-        .item-cancel-btn {
-            background: #cbd5e0;
-            color: #333;
-        }
-
-        .item-cancel-btn:hover {
-            background: #a0aec0;
-        }
-
-        .item-edit-input {
-            flex: 1;
-            padding: 3px 6px;
-            border: 1px solid #667eea;
-            border-radius: 3px;
-            font-size: 0.8em;
-            outline: none;
-        }
-
-        /* Overall Progress */
-        .overall-progress {
-            height: 24px;
-            background: #e0e0e0;
-            border-radius: 12px;
-            overflow: hidden;
-            margin: 8px 0;
-            position: relative;
-            box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);
-        }
-
-        .overall-progress::after {
-            content: attr(data-progress);
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, -50%);
-            font-weight: bold;
-            font-size: 0.7em;
-            color: #333;
-            z-index: 2;
-            text-shadow: 0 0 2px white;
-        }
-
-        .overall-progress.has-progress::after {
-            color: white;
-            text-shadow: 0 1px 1px rgba(0,0,0,0.3);
-        }
-
-        .progress-fill {
-            height: 100%;
-            background: linear-gradient(90deg, #48bb78 0%, #38a169 100%);
-            transition: width 0.5s ease;
-            border-radius: 12px;
-        }
-
-        /* Buttons */
-        .button-group {
-            display: flex;
-            gap: 8px;
-            justify-content: center;
-            margin-top: 8px;
-        }
-
-        .collapse-btn,
-        .reset-btn {
-            padding: 8px 16px;
-            border: none;
-            border-radius: 8px;
-            font-size: 0.8em;
-            font-weight: bold;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-
-        .collapse-btn {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-
-        .collapse-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.4);
-        }
-
-        .reset-btn {
-            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
-            color: white;
-        }
-
-        .reset-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 8px rgba(255, 107, 107, 0.4);
-        }
-
-        .collapse-btn:active,
-        .reset-btn:active {
-            transform: translateY(0);
-        }
-
-        /* iPhone 17 Pro Optimizations */
-        @media (max-width: 430px) {
-            body {
-                padding: 6px;
-                font-size: 13px;
-            }
-
-            .container {
-                padding: 10px;
-                border-radius: 10px;
-            }
-
-            h1 {
-                font-size: 1.3em;
-                margin-bottom: 3px;
-            }
-
-            .subtitle {
-                font-size: 0.7em;
-                margin-bottom: 6px;
-            }
-
-            .add-category-form,
-            .add-item-form {
-                flex-direction: column;
-            }
-
-            .add-item-input,
-            .add-item-select {
-                min-width: 100%;
-            }
-
-            .button-group {
-                flex-direction: row;
-                gap: 6px;
-            }
-
-            .collapse-btn,
-            .reset-btn {
-                flex: 1;
-                padding: 6px 12px;
-                font-size: 0.75em;
-            }
-
-            .item-actions {
-                opacity: 1;
-            }
-        }
-
-        /* Compact mode for very small screens */
-        @media (max-height: 700px) {
-            .info-section {
-                padding: 6px;
-                margin-bottom: 6px;
-            }
-
-            .datetime-large {
-                font-size: 0.8em;
-            }
-
-            #currentTime {
-                font-size: 0.7em;
-            }
-
-            .section {
-                padding: 6px;
-                margin-bottom: 6px;
-            }
-
-            .checklist-item {
-                padding: 4px 6px;
-                margin-bottom: 3px;
-            }
-        }
-    </style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    padding: 8px;
+    font-size: 14px;
+}
+
+.container {
+    max-width: 900px;
+    margin: 0 auto;
+    background: white;
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+h1 { text-align: center; color: #667eea; font-size: 1.5em; }
+.subtitle { text-align: center; color: #666; font-size: 0.75em; margin-bottom: 10px; }
+
+/* Summary */
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.stat { background: #f0f4ff; border-radius: 8px; padding: 6px 8px; }
+.stat.gift { background: #fff5f5; }
+.stat.doc { background: #f0fff4; }
+.stat-label { font-size: 0.7em; font-weight: bold; color: #555; }
+.stat-num { font-size: 0.95em; font-weight: bold; color: #333; }
+.bar { height: 6px; background: #e0e0e0; border-radius: 6px; overflow: hidden; margin: 4px 0; }
+.bar div { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); transition: width 0.4s; }
+.stat.gift .bar div { background: linear-gradient(90deg, #fc8181, #f56565); }
+.stat.doc .bar div { background: linear-gradient(90deg, #48bb78, #38a169); }
+
+/* Cloud sync bar */
+.auth-bar { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap;
+    background: #e8f5e9; color: #2e7d32; border-radius: 6px; padding: 5px 8px; margin-bottom: 8px; font-size: 0.72em; font-weight: 500; }
+.auth-bar.warn { background: #fff3e0; color: #ef6c00; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; overflow-x: auto; }
+.tabs button {
+    flex: 1; padding: 8px 6px; border: none; border-radius: 8px;
+    background: #edf0ff; color: #555; font-weight: bold; font-size: 0.8em;
+    cursor: pointer; white-space: nowrap;
+}
+.tabs button.active { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+
+/* Toolbar and buttons */
+.toolbar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.toolbar input { flex: 1; min-width: 140px; }
+input[type=text], select {
+    padding: 6px 8px; border: 1px solid #b7c0f5; border-radius: 6px;
+    font-size: 0.85em; outline: none; background: white;
+}
+input[type=text]:focus, select:focus { border-color: #764ba2; }
+.btn {
+    padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer;
+    font-size: 0.8em; font-weight: bold; background: #cbd5e0; color: #333;
+}
+.btn.primary { background: linear-gradient(135deg, #48bb78, #38a169); color: white; }
+.btn.danger { background: #ff6b6b; color: white; }
+.btn:hover { filter: brightness(1.08); }
+
+/* Sections */
+.section { background: #f8f9fa; border-radius: 8px; padding: 8px; margin-bottom: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); }
+.section-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 6px; }
+.section h2 { font-size: 1em; color: #333; }
+.pill { background: #667eea; color: white; border-radius: 12px; padding: 3px 8px; font-size: 0.7em; font-weight: bold; }
+.pill.done { background: #38a169; }
+.section.collapsed .list { display: none; }
+.list { list-style: none; }
+.empty { color: #999; font-size: 0.8em; padding: 6px 4px; }
+
+/* Items */
+.item {
+    display: flex; align-items: center; gap: 8px; background: white;
+    padding: 6px 8px; margin-bottom: 4px; border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+.item.packed { background: #f4f8ff; }
+.item.given { background: #eef7ee; }
+.item-main { flex: 1; min-width: 0; }
+.item-name { font-size: 0.85em; color: #333; }
+.item.given .item-name { text-decoration: line-through; color: #999; }
+.item-meta { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+.tag { font-size: 0.65em; padding: 1px 6px; border-radius: 10px; background: #e9ecff; color: #4a56b0; }
+.tag.person { background: #ffe9e9; color: #b03a3a; }
+.chk { display: flex; flex-direction: column; align-items: center; font-size: 0.65em; color: #666; cursor: pointer; width: 34px; }
+.chk input { width: 18px; height: 18px; cursor: pointer; accent-color: #667eea; }
+.chk.gift input { accent-color: #f56565; }
+.chk input:disabled { cursor: not-allowed; opacity: 0.4; }
+.chk-spacer { width: 34px; }
+.icon-btn { border: none; border-radius: 4px; padding: 3px 7px; cursor: pointer; font-size: 0.75em; font-weight: bold; }
+.icon-btn.edit { background: #ffd700; }
+.icon-btn.del { background: #ff6b6b; color: white; }
+
+/* Forms and manage */
+.add-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.add-row input { flex: 1; min-width: 120px; }
+.rename-row { display: flex; gap: 6px; margin-bottom: 4px; align-items: center; }
+.rename-row input { flex: 1; }
+.note { background: #fff9c4; border-left: 3px solid #fbc02d; padding: 6px 8px; border-radius: 4px; font-size: 0.75em; color: #555; margin-bottom: 8px; }
+
+dialog { border: none; border-radius: 12px; padding: 16px; width: min(92vw, 400px); margin: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
+dialog::backdrop { background: rgba(0,0,0,0.4); }
+dialog label { display: block; font-size: 0.8em; color: #555; margin-top: 10px; }
+dialog input, dialog select { width: 100%; margin-top: 4px; }
+.dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+
+@media (max-width: 430px) {
+    .summary { grid-template-columns: 1fr; }
+    .item-actions-hide { display: none; }
+}
+
+</style>
 </head>
 <body>
 <div class="container">
-    <h1>✅ My Checklist</h1>
-    <div class="subtitle">Stay organized and track your progress!</div>
-    
-    <!-- Sync Status -->
-    <div class="sync-status" id="syncStatus">🔄 Syncing with GitHub...</div>
-    
-    <!-- Date & Time Section -->
-    <div class="info-section">
-        <div class="datetime">
-            <div class="datetime-large" id="currentDate"></div>
-            <div id="currentTime"></div>
-        </div>
+    <h1>🇮🇳 India Trip Checklist</h1>
+    <div class="subtitle">Pack it. Track it. Hand it over.</div>
+
+    <div class="auth-bar" id="authBar">☁️ Loading sync...</div>
+
+    <div class="summary" id="summary"></div>
+
+    <nav class="tabs" id="tabs">
+        <button data-act="tab" data-id="bags" class="active">🧳 By Bag</button>
+        <button data-act="tab" data-id="people">🎁 By Person</button>
+        <button data-act="tab" data-id="docs">🛂 My Documents</button>
+        <button data-act="tab" data-id="manage">⚙️ Manage</button>
+    </nav>
+
+    <div class="toolbar" id="toolbar">
+        <input type="text" id="q" placeholder="Search item, bag or person...">
+        <select id="filter">
+            <option value="all">All items</option>
+            <option value="unpacked">Not packed yet</option>
+            <option value="gifts">Gifts only</option>
+            <option value="notgiven">Gifts not yet given</option>
+        </select>
+        <button class="btn primary" data-act="addItem">+ Add item</button>
     </div>
-    
-    <!-- Drag Hint -->
-    <div class="drag-hint">
-        💡 Tip: Items are automatically sorted alphabetically. Drag items to move between sections. Hover to edit/delete items. Data syncs across devices!
-    </div>
-    
-    <!-- Add New Category Section -->
-    <div class="add-category-section">
-        <div class="add-category-title">➕ Add New Category</div>
-        <div class="add-category-form">
-            <input type="text" id="newCategoryName" class="add-category-input" placeholder="Enter category name...">
-            <button class="add-category-btn" onclick="addNewCategory()">Add Category</button>
-        </div>
-    </div>
-    
-    <!-- Add New Item Section -->
-    <div class="add-item-section">
-        <div class="add-item-title">➕ Add New Item</div>
-        <div class="add-item-form">
-            <input type="text" id="newItemName" class="add-item-input" placeholder="Enter item name...">
-            <select id="sectionSelect" class="add-item-select">
-                <!-- Options will be populated dynamically -->
-            </select>
-            <button class="add-item-btn" onclick="addNewItem()">Add Item</button>
-        </div>
-    </div>
-    
-    <!-- Search Section -->
-    <div class="search-section">
-        <div class="search-title">🔍 Search Items</div>
-        <div class="search-container">
-            <input 
-                type="text" 
-                id="searchInput" 
-                class="search-input" 
-                placeholder="Search across all sections..."
-                oninput="searchItems()"
-            >
-            <button class="clear-search" onclick="clearSearch()" id="clearSearchBtn" style="display: none;">✕</button>
-        </div>
-        <div class="search-results" id="searchResults"></div>
-    </div>
-    
-    <!-- Sections Container -->
-    <div id="sectionsContainer">
-        <!-- Sections will be loaded dynamically here -->
-    </div>
-    
-    <!-- Overall Progress -->
-    <div class="overall-progress" id="overallProgressContainer" data-progress="Overall: 0/0 (0%)">
-        <div class="progress-fill" id="overallProgressFill"></div>
-    </div>
-    
-    <!-- Buttons -->
-    <div class="button-group">
-        <button class="collapse-btn" onclick="toggleAllSections()">Collapse/Expand</button>
-        <button class="reset-btn" onclick="resetChecklist()">Reset All</button>
-    </div>
+
+    <main id="view"></main>
 </div>
 
-<script>
-    // GitHub Configuration
-    const GITHUB_CONFIG = {
-        owner: 'sunilkamathk',
-        repo: 'my-checklist',
-        token: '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',
-        dataFile: 'data.json'
-    };
-    
-    let categories = {};
-    let categoryCounter = 3;
-    let draggedItem = null;
-    let isSyncing = false;
-    let syncTimeout = null;
-    
-    // Default categories and items
-    const defaultCategories = {
-        1: {
-            name: '📸 Photoshoot Day',
-            items: ['Selfie stick', 'Balloon', 'Shoe', 'Flower', 'Mirror props', 'Blanket', 'Ultrasound images', 'Chapal sandle']
-        },
-        2: {
-            name: '🍎 Food',
-            items: ['Guava', 'Orange', 'Kiwi', 'Yogurt', 'Milk', 'Coffee', 'Tea', 'Sugar', 'Ginger', 'Butter', 'Bread', 'Boiled chana', 'Protein bar', 'Dry fruits', 'Egg', 'Pan', 'Masala', 'Soup', 'Cucumbers', 'Carrot']
-        },
-        3: {
-            name: '🎒 Miscellaneous',
-            items: ['Cloths', 'Toothbrush', 'Makeup kit', 'Prenatal iron', 'Soda', 'Coke', 'Paper plates', 'Onion', 'Lemon', 'Tomato', 'Cheese slices', 'Snacks', 'Socks', 'Rumal', 'Jackets']
-        }
-    };
-    
-    // Update sync status
-    function updateSyncStatus(message, type = 'success') {
-        const statusEl = document.getElementById('syncStatus');
-        statusEl.textContent = message;
-        statusEl.className = 'sync-status';
-        
-        if (type === 'syncing') {
-            statusEl.classList.add('syncing');
-        } else if (type === 'error') {
-            statusEl.classList.add('error');
-        }
-    }
-    
-    async function loadFromGitHub() {
-        try {
-            updateSyncStatus('🔄 Loading from GitHub...', 'syncing');
-            
-            const repoResponse = await fetch(
-                `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}`,
-                {
-                    headers: {
-                        'Authorization': `token ${GITHUB_CONFIG.token}`,
-                        'Accept': 'application/vnd.github.v3+json'
-                    }
-                }
-            );
-            
-            if (!repoResponse.ok) {
-                throw new Error(`Repository not found or not accessible (${repoResponse.status})`);
-            }
-            
-            const response = await fetch(
-                `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${GITHUB_CONFIG.dataFile}`,
-                {
-                    headers: {
-                        'Authorization': `token ${GITHUB_CONFIG.token}`,
-                        'Accept': 'application/vnd.github.v3+json'
-                    }
-                }
-            );
-            
-            if (!response.ok) {
-                if (response.status === 404) {
-                    console.log('Data file not found, creating initial file...');
-                    loadDefaultData();
-                    await saveToGitHub(true);
-                    return;
-                }
-                throw new Error(`GitHub API error: ${response.status}`);
-            }
-            
-            const data = await response.json();
-            const content = JSON.parse(atob(data.content));
-            
-            localStorage.setItem('github_sha', data.sha);
-            
-            if (content.categories) {
-                categories = content.categories;
-                categoryCounter = content.categoryCounter || 3;
-                renderAllSections();
-                updateCategorySelect();
-                
-                const lastUpdated = content.lastUpdated ? new Date(content.lastUpdated).toLocaleString() : 'Unknown';
-                updateSyncStatus(`✅ Synced (Last: ${lastUpdated})`);
-            } else {
-                loadDefaultData();
-                await saveToGitHub(true);
-            }
-        } catch (error) {
-            console.error('Error loading from GitHub:', error);
-            updateSyncStatus(`❌ ${error.message}`, 'error');
-            
-            const saved = localStorage.getItem('categories');
-            if (saved) {
-                categories = JSON.parse(saved);
-                renderAllSections();
-                updateCategorySelect();
-            } else {
-                loadDefaultData();
-            }
-        }
-    }
-    
-    async function saveToGitHub(isInitial = false) {
-        if (isSyncing) return;
-        
-        try {
-            isSyncing = true;
-            updateSyncStatus('🔄 Saving to GitHub...', 'syncing');
-            
-            const dataToSave = {
-                categories: categories,
-                categoryCounter: categoryCounter,
-                lastUpdated: new Date().toISOString()
-            };
-            
-            const content = btoa(unescape(encodeURIComponent(JSON.stringify(dataToSave))));
+<dialog id="itemDialog">
+    <form id="itemForm">
+        <h3 id="dlgTitle">Add item</h3>
+        <label>Item name
+            <input type="text" id="fName" placeholder="e.g. Silk saree, Dry fruits box">
+        </label>
+        <label>Which bag is it in?
+            <select id="fBag"></select>
+        </label>
+        <label>Gift for (leave blank if not a gift)
+            <select id="fPerson"></select>
+        </label>
+        <div class="dlg-actions">
+            <button type="button" class="btn" data-act="dlgCancel">Cancel</button>
+            <button type="submit" class="btn primary">Save</button>
+        </div>
+    </form>
+</dialog>
 
-            const sha = localStorage.getItem('github_sha');
-            
-            const body = {
-                message: isInitial ? 'Initial checklist data' : `Update checklist - ${new Date().toLocaleString()}`,
-                content: content
-            };
-            
-            if (sha && !isInitial) {
-                body.sha = sha;
-            }
-            
-            const response = await fetch(
-                `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${GITHUB_CONFIG.dataFile}`,
-                {
-                    method: 'PUT',
-                    headers: {
-                        'Authorization': `token ${GITHUB_CONFIG.token}`,
-                        'Accept': 'application/vnd.github.v3+json',
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify(body)
-                }
-            );
-            
-            if (!response.ok) {
-                throw new Error(`GitHub API error: ${response.status}`);
-            }
-            
-            const result = await response.json();
-            localStorage.setItem('github_sha', result.content.sha);
-            localStorage.setItem('categories', JSON.stringify(categories));
-            
-            updateSyncStatus('✅ Synced successfully');
-        } catch (error) {
-            console.error('Error saving to GitHub:', error);
-            updateSyncStatus('❌ Sync failed - saved locally', 'error');
-            localStorage.setItem('categories', JSON.stringify(categories));
-        } finally {
-            isSyncing = false;
-        }
+<input type="file" id="importFile" accept="application/json" hidden>
+
+<script>
+// Data model + persistence (browser localStorage)
+const KEY = 'indiaTripChecklist_v1';
+const $ = (id) => document.getElementById(id);
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => (
+        { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+}
+
+function defaults() {
+    const bags = [
+        { id: 'b1', name: 'Suitcase 1 - Clothes' },
+        { id: 'b2', name: 'Suitcase 2 - Gifts' },
+        { id: 'b3', name: 'Suitcase 3 - Essentials and Food' },
+        { id: 'b4', name: 'Suitcase 4' },
+        { id: 'b5', name: 'Suitcase 5' }
+    ];
+    const people = Array.from({ length: 10 }, (_, i) => ({ id: 'p' + (i + 1), name: 'Person ' + (i + 1) }));
+    const mk = (name, bagId, personId) => ({ id: uid(), name, bagId, personId: personId || '', packed: false, given: false });
+    return {
+        bags, people,
+        items: [
+            mk('Jackets', 'b1'),
+            mk('Dry fruits', 'b3'),
+            mk('Sample gift (edit or delete me)', 'b2', 'p1')
+        ],
+        docs: [
+            { id: uid(), name: 'Passport (valid 6+ months)', where: 'Carry-on', done: false },
+            { id: uid(), name: 'OCI card / visa', where: 'Carry-on', done: false },
+            { id: uid(), name: 'Flight tickets and boarding passes', where: 'Phone + printout', done: false },
+            { id: uid(), name: 'US return documents', where: 'Carry-on', done: false },
+            { id: uid(), name: 'Travel insurance', where: 'Phone', done: false },
+            { id: uid(), name: 'Cards, forex and some cash', where: 'Wallet', done: false },
+            { id: uid(), name: 'Prescriptions and medicines', where: 'Carry-on', done: false },
+            { id: uid(), name: 'Copies of all documents (digital + paper)', where: 'Email + suitcase', done: false }
+        ]
+    };
+}
+
+let state = load();
+
+function load() {
+    try {
+        const s = JSON.parse(localStorage.getItem(KEY));
+        if (s && s.bags && s.people && s.items && s.docs) return s;
+    } catch (e) { /* fall through to defaults */ }
+    return defaults();
+}
+
+function save() {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    if (window.cloud) window.cloud.push();
+}
+
+function bagName(id) { const b = state.bags.find((x) => x.id === id); return b ? b.name : 'No bag assigned'; }
+function personName(id) { const p = state.people.find((x) => x.id === id); return p ? p.name : ''; }
+
+function stats() {
+    const items = state.items;
+    const gifts = items.filter((i) => i.personId);
+    return {
+        total: items.length,
+        packed: items.filter((i) => i.packed).length,
+        giftTotal: gifts.length,
+        given: gifts.filter((i) => i.given).length,
+        docTotal: state.docs.length,
+        docDone: state.docs.filter((d) => d.done).length
+    };
+}
+
+</script>
+<script>
+// Rendering: summary, bag view, person view, documents view
+const ui = { tab: 'bags', q: '', filter: 'all', collapsed: {}, editId: null };
+
+function pct(a, b) { return b ? Math.round((a / b) * 100) : 0; }
+
+function renderSummary() {
+    const s = stats();
+    const box = (cls, label, a, b) => `<div class="stat ${cls}"><div class="stat-label">${label}</div>
+        <div class="bar"><div style="width:${pct(a, b)}%"></div></div>
+        <div class="stat-num">${a}/${b} (${pct(a, b)}%)</div></div>`;
+    $('summary').innerHTML =
+        box('', '📦 Packed', s.packed, s.total) +
+        box('gift', '🎁 Gifts given', s.given, s.giftTotal) +
+        box('doc', '🛂 Documents ready', s.docDone, s.docTotal);
+}
+
+function matches(it) {
+    const q = ui.q.toLowerCase();
+    if (q && !(it.name + ' ' + bagName(it.bagId) + ' ' + personName(it.personId)).toLowerCase().includes(q)) return false;
+    if (ui.filter === 'unpacked') return !it.packed;
+    if (ui.filter === 'gifts') return !!it.personId;
+    if (ui.filter === 'notgiven') return !!it.personId && !it.given;
+    return true;
+}
+
+function itemRow(it, showBag, showPerson) {
+    const gift = !!it.personId;
+    const giveBox = gift
+        ? `<label class="chk gift" title="Tick once you have handed this gift over in India">
+             <input type="checkbox" data-act="give" data-id="${it.id}" ${it.given ? 'checked' : ''} ${it.packed ? '' : 'disabled'}>Given</label>`
+        : '<span class="chk-spacer"></span>';
+    const tags =
+        (showBag ? `<span class="tag">🧳 ${esc(bagName(it.bagId))}</span>` : '') +
+        (showPerson && gift ? `<span class="tag person">🎁 for ${esc(personName(it.personId))}</span>` : '');
+    return `<li class="item ${it.packed ? 'packed' : ''} ${it.given ? 'given' : ''}">
+        <label class="chk" title="Tick once this is packed in its bag">
+            <input type="checkbox" data-act="pack" data-id="${it.id}" ${it.packed ? 'checked' : ''}>Packed</label>
+        ${giveBox}
+        <div class="item-main"><div class="item-name">${esc(it.name)}</div><div class="item-meta">${tags}</div></div>
+        <button class="icon-btn edit" data-act="edit" data-id="${it.id}">✎</button>
+        <button class="icon-btn del" data-act="del" data-id="${it.id}">×</button></li>`;
+}
+
+function section(key, title, count, doneCount, itemsHtml) {
+    const collapsed = ui.collapsed[key] ? 'collapsed' : '';
+    const done = count > 0 && doneCount === count ? 'done' : '';
+    return `<div class="section ${collapsed}">
+        <div class="section-header" data-act="collapse" data-id="${esc(key)}">
+            <h2>${esc(title)}</h2><span class="pill ${done}">${doneCount}/${count}</span></div>
+        <ul class="list">${itemsHtml || '<li class="empty">Nothing here yet.</li>'}</ul></div>`;
+}
+
+const byName = (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+
+function renderBags() {
+    const groups = state.bags.map((b) => ({ id: b.id, name: '🧳 ' + b.name }));
+    if (state.items.some((i) => !state.bags.find((b) => b.id === i.bagId))) {
+        groups.push({ id: '', name: '⚠️ No bag assigned' });
     }
-    
-    function debouncedSave() {
-        if (syncTimeout) {
-            clearTimeout(syncTimeout);
-        }
-        syncTimeout = setTimeout(() => {
-            saveToGitHub();
-        }, 2000);
+    return groups.map((g) => {
+        const all = state.items.filter((i) => (i.bagId || '') === g.id || (!g.id && !state.bags.find((b) => b.id === i.bagId)));
+        const shown = all.filter(matches).sort(byName);
+        return section('bag' + g.id, g.name, all.length, all.filter((i) => i.packed).length,
+            shown.map((i) => itemRow(i, false, true)).join(''));
+    }).join('');
+}
+
+function renderPeople() {
+    return state.people.map((p) => {
+        const all = state.items.filter((i) => i.personId === p.id);
+        const shown = all.filter(matches).sort(byName);
+        const given = all.filter((i) => i.given).length;
+        return section('person' + p.id, '🎁 ' + p.name + ' (given)', all.length, given,
+            shown.map((i) => itemRow(i, true, false)).join('') || (all.length ? '' : '<li class="empty">No gifts assigned yet.</li>'));
+    }).join('');
+}
+
+function renderDocs() {
+    const rows = state.docs.map((d) => `<li class="item ${d.done ? 'given' : ''}">
+        <label class="chk"><input type="checkbox" data-act="doc" data-id="${d.id}" ${d.done ? 'checked' : ''}>Ready</label>
+        <div class="item-main"><div class="item-name">${esc(d.name)}</div>
+            <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div></div>
+        <button class="icon-btn del" data-act="delDoc" data-id="${d.id}">×</button></li>`).join('');
+    return `<div class="add-row"><input type="text" id="docName" placeholder="Document name...">
+        <input type="text" id="docWhere" placeholder="Where is it? (carry-on, wallet...)">
+        <button class="btn primary" data-act="addDoc">+ Add</button></div>
+        ${section('docs', '🛂 Passport and important documents', state.docs.length, state.docs.filter((d) => d.done).length, rows)}`;
+}
+
+function renderAll() {
+    renderSummary();
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.id === ui.tab));
+    $('toolbar').style.display = (ui.tab === 'bags' || ui.tab === 'people') ? 'flex' : 'none';
+    const views = { bags: renderBags, people: renderPeople, docs: renderDocs, manage: renderManage };
+    $('view').innerHTML = views[ui.tab]();
+}
+
+</script>
+<script>
+// Manage tab: rename bags and people, backup / restore / reset
+function renameRows(list, kind) {
+    return list.map((x) => `<div class="rename-row">
+        <input type="text" value="${esc(x.name)}" data-act="rename${kind}" data-id="${x.id}">
+        <button class="icon-btn del" data-act="del${kind}" data-id="${x.id}">×</button></div>`).join('');
+}
+
+function renderManage() {
+    return `<div class="note">Everything is saved in this browser only. Use Export to back it up or move it to another device.</div>
+    <div class="section"><div class="section-header"><h2>🧳 Bags (${state.bags.length})</h2></div>
+        ${renameRows(state.bags, 'Bag')}
+        <div class="add-row"><input type="text" id="newBag" placeholder="New bag name...">
+            <button class="btn primary" data-act="addBag">+ Add bag</button></div></div>
+    <div class="section"><div class="section-header"><h2>👥 People (${state.people.length})</h2></div>
+        ${renameRows(state.people, 'Person')}
+        <div class="add-row"><input type="text" id="newPerson" placeholder="New person name...">
+            <button class="btn primary" data-act="addPerson">+ Add person</button></div></div>
+    <div class="section"><div class="section-header"><h2>💾 Backup</h2></div>
+        <div class="add-row">
+            <button class="btn primary" data-act="export">Export JSON</button>
+            <button class="btn" data-act="import">Import JSON</button>
+            <button class="btn danger" data-act="reset">Reset everything</button></div></div>`;
+}
+
+</script>
+<script>
+// User actions: clicks, checkbox changes, item dialog, backup
+function openItemDialog(id) {
+    ui.editId = id || null;
+    const it = id ? state.items.find((x) => x.id === id) : null;
+    $('dlgTitle').textContent = it ? 'Edit item' : 'Add item';
+    $('fName').value = it ? it.name : '';
+    $('fBag').innerHTML = state.bags.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+    $('fPerson').innerHTML = '<option value="">Not a gift</option>' +
+        state.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    if (it) { $('fBag').value = it.bagId; $('fPerson').value = it.personId; }
+    $('itemDialog').showModal();
+    $('fName').focus();
+}
+
+function saveItemDialog(e) {
+    e.preventDefault();
+    const name = $('fName').value.trim();
+    if (!name) { alert('Please enter an item name.'); return; }
+    const bagId = $('fBag').value, personId = $('fPerson').value;
+    if (ui.editId) {
+        const it = state.items.find((x) => x.id === ui.editId);
+        if (it.personId !== personId) it.given = false;
+        Object.assign(it, { name, bagId, personId });
+    } else {
+        state.items.push({ id: uid(), name, bagId, personId, packed: false, given: false });
     }
-    
-    function loadDefaultData() {
-        categories = {};
-        Object.keys(defaultCategories).forEach(catId => {
-            categories[catId] = {
-                name: defaultCategories[catId].name,
-                items: defaultCategories[catId].items.map((itemName, index) => ({
-                    id: `c${catId}-item${index + 1}`,
-                    name: itemName,
-                    checked: false
-                }))
-            };
-        });
-        renderAllSections();
-        updateCategorySelect();
+    $('itemDialog').close();
+    save(); renderAll();
+}
+
+function togglePack(it, checked) {
+    it.packed = checked;
+    if (!checked) it.given = false;
+}
+
+function toggleGive(it, checked) {
+    if (checked && !it.packed) { alert('Pack this item first, then mark it given.'); return; }
+    it.given = checked;
+}
+
+function addNamed(inputId, list) {
+    const v = $(inputId).value.trim();
+    if (!v) return;
+    state[list].push({ id: uid(), name: v });
+}
+
+function removeBag(id) {
+    if (!confirm('Delete this bag? Its items stay but will show as No bag assigned.')) return;
+    state.bags = state.bags.filter((b) => b.id !== id);
+    state.items.forEach((i) => { if (i.bagId === id) i.bagId = ''; });
+}
+
+function removePerson(id) {
+    if (!confirm('Delete this person? Their gifts become normal items.')) return;
+    state.people = state.people.filter((p) => p.id !== id);
+    state.items.forEach((i) => { if (i.personId === id) { i.personId = ''; i.given = false; } });
+}
+
+function exportData() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+    a.download = 'india_trip_checklist_backup.json';
+    a.click();
+}
+
+function importData(file) {
+    const r = new FileReader();
+    r.onload = () => {
+        try {
+            const s = JSON.parse(r.result);
+            if (!(s.bags && s.people && s.items && s.docs)) throw new Error('bad file');
+            state = s; save(); renderAll();
+        } catch (e) { alert('That file is not a valid checklist backup.'); }
+    };
+    r.readAsText(file);
+}
+
+const clickActs = {
+    tab: (id) => { ui.tab = id; },
+    addItem: () => { openItemDialog(); return true; },
+    dlgCancel: () => { $('itemDialog').close(); return true; },
+    edit: (id) => { openItemDialog(id); return true; },
+    del: (id) => { if (!confirm('Delete this item?')) return true; state.items = state.items.filter((i) => i.id !== id); },
+    collapse: (id) => { ui.collapsed[id] = !ui.collapsed[id]; },
+    addDoc: () => {
+        const name = $('docName').value.trim();
+        if (name) state.docs.push({ id: uid(), name, where: $('docWhere').value.trim(), done: false });
+    },
+    delDoc: (id) => { state.docs = state.docs.filter((d) => d.id !== id); },
+    addBag: () => addNamed('newBag', 'bags'),
+    addPerson: () => addNamed('newPerson', 'people'),
+    delBag: removeBag,
+    delPerson: removePerson,
+    export: () => { exportData(); return true; },
+    import: () => { $('importFile').click(); return true; },
+    reset: () => { if (confirm('Erase everything and start over?')) state = defaults(); }
+};
+
+function onClick(e) {
+    const el = e.target.closest('[data-act]');
+    if (!el || el.tagName === 'INPUT') return;
+    const fn = clickActs[el.dataset.act];
+    if (!fn) return;
+    if (fn(el.dataset.id) === true) return;
+    save(); renderAll();
+}
+
+function onChange(e) {
+    const t = e.target, id = t.dataset.id;
+    const it = state.items.find((x) => x.id === id);
+    const acts = {
+        pack: () => togglePack(it, t.checked),
+        give: () => toggleGive(it, t.checked),
+        doc: () => { state.docs.find((d) => d.id === id).done = t.checked; },
+        renameBag: () => { state.bags.find((b) => b.id === id).name = t.value.trim() || 'Unnamed bag'; },
+        renamePerson: () => { state.people.find((p) => p.id === id).name = t.value.trim() || 'Unnamed'; }
+    };
+    if (!acts[t.dataset.act]) return;
+    acts[t.dataset.act]();
+    save(); renderAll();
+}
+
+</script>
+<script>
+// Wire up events and first render
+document.addEventListener('click', onClick);
+document.addEventListener('change', onChange);
+$('itemForm').addEventListener('submit', saveItemDialog);
+
+$('q').addEventListener('input', (e) => { ui.q = e.target.value; renderAll(); });
+$('filter').addEventListener('change', (e) => { ui.filter = e.target.value; renderAll(); });
+$('importFile').addEventListener('change', (e) => {
+    if (e.target.files[0]) importData(e.target.files[0]);
+    e.target.value = '';
+});
+
+// Hooks used by cloud.js (Firebase)
+window.getState = () => state;
+window.applyRemote = (s) => {
+    state = s;
+    localStorage.setItem(KEY, JSON.stringify(state));
+    renderAll();
+};
+
+renderAll();
+
+</script>
+<script>
+// Firebase web config for project india-trip-jan-feb-27
+// (these values are safe to be public; your Firestore rules protect the data)
+window.FIREBASE_CONFIG = {
+    apiKey: "AIzaSyDr6qw9dWM82LqPJxpXseO6xersNqDgoXU",
+    authDomain: "india-trip-jan-feb-27.firebaseapp.com",
+    projectId: "india-trip-jan-feb-27",
+    storageBucket: "india-trip-jan-feb-27.firebasestorage.app",
+    messagingSenderId: "197123320774",
+    appId: "1:197123320774:web:15c22f339ece999feb20c7"
+};
+
+</script>
+<script type="module">
+// Firebase sync: Google sign-in + one Firestore document per user (checklists/{uid})
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+    from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, doc, setDoc, onSnapshot }
+    from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+const cfg = window.FIREBASE_CONFIG;
+const bar = document.getElementById('authBar');
+const configured = cfg && cfg.apiKey && !String(cfg.apiKey).startsWith('PASTE');
+
+function setBar(msg, btn, warn) {
+    bar.className = 'auth-bar' + (warn ? ' warn' : '');
+    bar.innerHTML = `<span>${msg}</span>` + (btn ? ` <button class="btn primary" id="authBtn">${btn}</button>` : '');
+}
+
+if (!configured) {
+    setBar('☁️ Cloud sync is off: add your Firebase config in firebase-config.js. Saving on this device only.', '', true);
+} else {
+    start();
+}
+
+function start() {
+    const app = initializeApp(cfg);
+    const auth = getAuth(app);
+    const db = initializeFirestore(app, { localCache: persistentLocalCache() });
+    let ref = null, unsub = null, timer = null, lastTs = 0, signedIn = false;
+
+    function push() {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            if (!ref) return;
+            lastTs = Date.now();
+            setDoc(ref, { state: window.getState(), updatedAt: lastTs })
+                .catch((e) => setBar('⚠️ Could not save to cloud: ' + esc(e.code || e.message), 'Retry', true));
+        }, 400);
     }
-    
-    function renderAllSections() {
-        const container = document.getElementById('sectionsContainer');
-        container.innerHTML = '';
-        
-        Object.keys(categories).forEach(catId => {
-            const section = createSectionElement(catId);
-            container.appendChild(section);
-        });
-        
-        updateAllProgress();
-        initializeDragAndDrop();
-    }
-    
-    function createSectionElement(catId) {
-        const category = categories[catId];
-        const section = document.createElement('div');
-        section.className = 'section';
-        section.id = `section${catId}`;
-        section.setAttribute('data-section', catId);
-        
-        const checkedCount = category.items.filter(item => item.checked).length;
-        const totalCount = category.items.length;
-        const percentage = totalCount > 0 ? Math.round((checkedCount / totalCount) * 100) : 0;
-        
-        section.innerHTML = `
-            <div class="section-header">
-                <div class="section-title-container">
-                    <h2 id="sectionTitle${catId}">${category.name}</h2>
-                    <div class="section-actions">
-                        <button class="section-edit-btn" onclick="editCategory('${catId}')">✎</button>
-                        <button class="section-delete-btn" onclick="deleteCategory('${catId}')">×</button>
-                    </div>
-                </div>
-                <span class="section-progress" id="progress${catId}">${checkedCount}/${totalCount}</span>
-            </div>
-            <div class="section-progress-bar ${percentage > 0 ? 'has-progress' : ''}" id="progressBarContainer${catId}" data-progress="${percentage}%">
-                <div class="section-progress-fill" id="progressBar${catId}" style="width: ${percentage}%"></div>
-            </div>
-            <ul class="checklist" id="checklist${catId}">
-            </ul>
-        `;
-        
-        const checklist = section.querySelector(`#checklist${catId}`);
-        const sortedItems = [...category.items].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-        
-        sortedItems.forEach(item => {
-            checklist.appendChild(createItemElement(item, catId));
-        });
-        
-        return section;
-    }
-    
-    function createItemElement(item, catId) {
-        const li = document.createElement('li');
-        li.className = 'checklist-item';
-        if (item.checked) {
-            li.classList.add('checked');
-        }
-        li.draggable = true;
-        li.setAttribute('data-item-id', item.id);
-        li.setAttribute('data-cat-id', catId);
-        
-        li.innerHTML = `
-            <span class="drag-handle">⋮⋮</span>
-            <input type="checkbox" id="${item.id}" data-item="${item.id}" ${item.checked ? 'checked' : ''}>
-            <label for="${item.id}">${item.name}</label>
-            <div class="item-actions">
-                <button class="item-edit-btn" onclick="editItem('${catId}', '${item.id}')">✎</button>
-                <button class="item-delete-btn" onclick="deleteItem('${catId}', '${item.id}')">×</button>
-            </div>
-        `;
-        
-        const checkbox = li.querySelector('input[type="checkbox"]');
-        checkbox.addEventListener('change', function() {
-            const category = categories[catId];
-            const itemObj = category.items.find(i => i.id === item.id);
-            if (itemObj) {
-                itemObj.checked = this.checked;
-            }
-            this.parentElement.classList.toggle('checked', this.checked);
-            updateAllProgress();
-            debouncedSave();
-        });
-        
-        li.addEventListener('dragstart', handleDragStart);
-        li.addEventListener('dragend', handleDragEnd);
-        
-        return li;
-    }
-    
-    // Edit item
-    function editItem(catId, itemId) {
-        const category = categories[catId];
-        const item = category.items.find(i => i.id === itemId);
-        if (!item) return;
-        
-        const listItem = document.querySelector(`[data-item-id="${itemId}"]`);
-        if (!listItem) return;
-        
-        listItem.classList.add('editing');
-        
-        const label = listItem.querySelector('label');
-        const actionsDiv = listItem.querySelector('.item-actions');
-        const currentName = item.name;
-        
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'item-edit-input';
-        input.value = currentName;
-        
-        label.style.display = 'none';
-        label.parentNode.insertBefore(input, label);
-        
-        actionsDiv.innerHTML = `
-            <button class="item-save-btn" onclick="saveItemEdit('${catId}', '${itemId}')">✓</button>
-            <button class="item-cancel-btn" onclick="cancelItemEdit('${catId}', '${itemId}')">✕</button>
-        `;
-        
-        actionsDiv.style.opacity = '1';
-        
-        input.focus();
-        input.select();
-        
-        input.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                saveItemEdit(catId, itemId);
-            }
-        });
-        
-        input.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                cancelItemEdit(catId, itemId);
-            }
-        });
-    }
-    
-    // Save item edit
-    function saveItemEdit(catId, itemId) {
-        const category = categories[catId];
-        const item = category.items.find(i => i.id === itemId);
-        if (!item) return;
-        
-        const listItem = document.querySelector(`[data-item-id="${itemId}"]`);
-        if (!listItem) return;
-        
-        const input = listItem.querySelector('.item-edit-input');
-        const label = listItem.querySelector('label');
-        const newName = input.value.trim();
-        
-        if (!newName) {
-            alert('Item name cannot be empty!');
-            input.focus();
-            return;
-        }
-        
-        item.name = newName;
-        label.textContent = newName;
-        label.style.display = '';
-        input.remove();
-        
-        listItem.classList.remove('editing');
-        
-        const actionsDiv = listItem.querySelector('.item-actions');
-        actionsDiv.innerHTML = `
-            <button class="item-edit-btn" onclick="editItem('${catId}', '${itemId}')">✎</button>
-            <button class="item-delete-btn" onclick="deleteItem('${catId}', '${itemId}')">×</button>
-        `;
-        
-        sortSectionItems(catId);
-        debouncedSave();
-    }
-    
-    // Cancel item edit
-    function cancelItemEdit(catId, itemId) {
-        const listItem = document.querySelector(`[data-item-id="${itemId}"]`);
-        if (!listItem) return;
-        
-        const input = listItem.querySelector('.item-edit-input');
-        const label = listItem.querySelector('label');
-        
-        label.style.display = '';
-        input.remove();
-        
-        listItem.classList.remove('editing');
-        
-        const actionsDiv = listItem.querySelector('.item-actions');
-        actionsDiv.innerHTML = `
-            <button class="item-edit-btn" onclick="editItem('${catId}', '${itemId}')">✎</button>
-            <button class="item-delete-btn" onclick="deleteItem('${catId}', '${itemId}')">×</button>
-        `;
-    }
-    
-    // Delete item
-    function deleteItem(catId, itemId) {
-        const category = categories[catId];
-        const item = category.items.find(i => i.id === itemId);
-        if (!item) return;
-        
-        if (confirm(`Delete item "${item.name}"?`)) {
-            const itemIndex = category.items.findIndex(i => i.id === itemId);
-            if (itemIndex !== -1) {
-                category.items.splice(itemIndex, 1);
-                
-                const listItem = document.querySelector(`[data-item-id="${itemId}"]`);
-                if (listItem) {
-                    listItem.remove();
-                }
-                
-                updateAllProgress();
-                debouncedSave();
-            }
-        }
-    }
-    
-    function addNewCategory() {
-        const categoryName = document.getElementById('newCategoryName').value.trim();
-        
-        if (!categoryName) {
-            alert('Please enter a category name!');
-            return;
-        }
-        
-        categoryCounter++;
-        const newCatId = String(categoryCounter);
-        
-        categories[newCatId] = {
-            name: categoryName,
-            items: []
-        };
-        
-        const container = document.getElementById('sectionsContainer');
-        container.appendChild(createSectionElement(newCatId));
-        
-        updateCategorySelect();
-        document.getElementById('newCategoryName').value = '';
-        
-        updateAllProgress();
-        debouncedSave();
-        initializeDragAndDrop();
-    }
-    
-    function editCategory(catId) {
-        const titleElement = document.getElementById(`sectionTitle${catId}`);
-        const actionsContainer = titleElement.nextElementSibling;
-        
-        const currentName = titleElement.textContent;
-        
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'section-title-input';
-        input.value = currentName;
-        
-        titleElement.style.display = 'none';
-        titleElement.parentNode.insertBefore(input, titleElement);
-        
-        actionsContainer.innerHTML = `
-            <button class="section-save-btn" onclick="saveCategoryEdit('${catId}')">✓</button>
-            <button class="section-cancel-btn" onclick="cancelCategoryEdit('${catId}')">✕</button>
-        `;
-        
-        input.focus();
-        input.select();
-        
-        input.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                saveCategoryEdit(catId);
-            }
-        });
-        
-        input.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                cancelCategoryEdit(catId);
-            }
-        });
-    }
-    
-    function saveCategoryEdit(catId) {
-        const titleElement = document.getElementById(`sectionTitle${catId}`);
-        const input = titleElement.previousElementSibling;
-        const actionsContainer = titleElement.nextElementSibling;
-        
-        const newName = input.value.trim();
-        
-        if (!newName) {
-            alert('Category name cannot be empty!');
-            input.focus();
-            return;
-        }
-        
-        categories[catId].name = newName;
-        titleElement.textContent = newName;
-        titleElement.style.display = '';
-        input.remove();
-        
-        actionsContainer.innerHTML = `
-            <button class="section-edit-btn" onclick="editCategory('${catId}')">✎</button>
-            <button class="section-delete-btn" onclick="deleteCategory('${catId}')">×</button>
-        `;
-        
-        updateCategorySelect();
-        debouncedSave();
-    }
-    
-    function cancelCategoryEdit(catId) {
-        const titleElement = document.getElementById(`sectionTitle${catId}`);
-        const input = titleElement.previousElementSibling;
-        const actionsContainer = titleElement.nextElementSibling;
-        
-        titleElement.style.display = '';
-        input.remove();
-        
-        actionsContainer.innerHTML = `
-            <button class="section-edit-btn" onclick="editCategory('${catId}')">✎</button>
-            <button class="section-delete-btn" onclick="deleteCategory('${catId}')">×</button>
-        `;
-    }
-    
-    function deleteCategory(catId) {
-        const category = categories[catId];
-        if (confirm(`Delete category "${category.name}" and all its items?`)) {
-            delete categories[catId];
-            document.getElementById(`section${catId}`).remove();
-            updateCategorySelect();
-            updateAllProgress();
-            debouncedSave();
-        }
-    }
-    
-    function updateCategorySelect() {
-        const select = document.getElementById('sectionSelect');
-        select.innerHTML = '';
-        
-        Object.keys(categories).forEach(catId => {
-            const option = document.createElement('option');
-            option.value = catId;
-            option.textContent = categories[catId].name;
-            select.appendChild(option);
-        });
-    }
-    
-    function addNewItem() {
-        const itemName = document.getElementById('newItemName').value.trim();
-        const catId = document.getElementById('sectionSelect').value;
-        
-        if (!itemName) {
-            alert('Please enter an item name!');
-            return;
-        }
-        
-        if (!catId || !categories[catId]) {
-            alert('Please select a valid category!');
-            return;
-        }
-        
-        const category = categories[catId];
-        const itemCounter = category.items.length + 1;
-        const itemId = `c${catId}-item${itemCounter}`;
-        
-        const newItem = {
-            id: itemId,
-            name: itemName,
-            checked: false
-        };
-        
-        category.items.push(newItem);
-        
-        const checklist = document.getElementById(`checklist${catId}`);
-        checklist.appendChild(createItemElement(newItem, catId));
-        
-        sortSectionItems(catId);
-        
-        document.getElementById('newItemName').value = '';
-        
-        updateAllProgress();
-        debouncedSave();
-        initializeDragAndDrop();
-    }
-    
-    function sortSectionItems(catId) {
-        const checklist = document.getElementById(`checklist${catId}`);
-        const items = Array.from(checklist.querySelectorAll('.checklist-item'));
-        
-        items.sort((a, b) => {
-            const labelA = a.querySelector('label').textContent.toLowerCase();
-            const labelB = b.querySelector('label').textContent.toLowerCase();
-            return labelA.localeCompare(labelB);
-        });
-        
-        checklist.innerHTML = '';
-        items.forEach(item => checklist.appendChild(item));
-    }
-    
-    function searchItems() {
-        const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
-        const clearBtn = document.getElementById('clearSearchBtn');
-        const searchResults = document.getElementById('searchResults');
-        
-        clearBtn.style.display = searchTerm ? 'block' : 'none';
-        
-        if (!searchTerm) {
-            document.querySelectorAll('.checklist-item').forEach(item => {
-                item.classList.remove('hidden', 'highlight');
-            });
-            searchResults.textContent = '';
-            searchResults.className = 'search-results';
-            return;
-        }
-        
-        let matchCount = 0;
-        
-        document.querySelectorAll('.checklist-item').forEach(item => {
-            const label = item.querySelector('label');
-            const itemText = label.textContent.toLowerCase();
-            
-            if (itemText.includes(searchTerm)) {
-                item.classList.remove('hidden');
-                item.classList.add('highlight');
-                matchCount++;
-            } else {
-                item.classList.add('hidden');
-                item.classList.remove('highlight');
-            }
-        });
-        
-        if (matchCount > 0) {
-            searchResults.textContent = `Found ${matchCount} item${matchCount !== 1 ? 's' : ''} matching "${searchTerm}"`;
-            searchResults.className = 'search-results active';
-        } else {
-            searchResults.textContent = `No items found matching "${searchTerm}"`;
-            searchResults.className = 'search-results no-results';
-        }
-    }
-    
-    function clearSearch() {
-        document.getElementById('searchInput').value = '';
-        searchItems();
-    }
-    
-    function initializeDragAndDrop() {
-        const items = document.querySelectorAll('.checklist-item');
-        items.forEach(item => {
-            item.addEventListener('dragstart', handleDragStart);
-            item.addEventListener('dragend', handleDragEnd);
-        });
-        
-        const sections = document.querySelectorAll('.section');
-        sections.forEach(section => {
-            const checklist = section.querySelector('.checklist');
-            checklist.addEventListener('dragover', handleDragOver);
-            checklist.addEventListener('drop', handleDrop);
-            checklist.addEventListener('dragleave', handleDragLeave);
-        });
-    }
-    
-    function handleDragStart(e) {
-        draggedItem = this;
-        this.classList.add('dragging');
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/html', this.innerHTML);
-    }
-    
-    function handleDragEnd(e) {
-        this.classList.remove('dragging');
-        document.querySelectorAll('.section').forEach(section => {
-            section.classList.remove('drag-over');
-        });
-    }
-    
-    function handleDragOver(e) {
-        if (e.preventDefault) {
-            e.preventDefault();
-        }
-        
-        e.dataTransfer.dropEffect = 'move';
-        const section = this.closest('.section');
-        section.classList.add('drag-over');
-        
-        return false;
-    }
-    
-    function handleDragLeave(e) {
-        const section = this.closest('.section');
-        if (e.target === this) {
-            section.classList.remove('drag-over');
-        }
-    }
-    
-    function handleDrop(e) {
-        if (e.stopPropagation) {
-            e.stopPropagation();
-        }
-        
-        const section = this.closest('.section');
-        section.classList.remove('drag-over');
-        
-        if (draggedItem && draggedItem !== this) {
-            const targetCatId = section.getAttribute('data-section');
-            const oldCheckbox = draggedItem.querySelector('input[type="checkbox"]');
-            const oldId = oldCheckbox.id;
-            const label = draggedItem.querySelector('label');
-            const itemName = label.textContent;
-            
-            let oldCatId = null;
-            for (const catId in categories) {
-                const itemIndex = categories[catId].items.findIndex(item => item.id === oldId);
-                if (itemIndex !== -1) {
-                    const item = categories[catId].items[itemIndex];
-                    const isChecked = item.checked;
-                    
-                    categories[catId].items.splice(itemIndex, 1);
-                    oldCatId = catId;
-                    
-                    const newItemCounter = categories[targetCatId].items.length + 1;
-                    const newId = `c${targetCatId}-item${newItemCounter}`;
-                    
-                    categories[targetCatId].items.push({
-                        id: newId,
-                        name: itemName,
-                        checked: isChecked
-                    });
-                    
-                    break;
-                }
-            }
-            
-            if (oldCatId) {
-                const oldSection = document.getElementById(`section${oldCatId}`);
-                if (oldSection) {
-                    const newOldSection = createSectionElement(oldCatId);
-                    oldSection.replaceWith(newOldSection);
-                }
-            }
-            
-            const newSection = createSectionElement(targetCatId);
-            section.replaceWith(newSection);
-            
-            updateAllProgress();
-            debouncedSave();
-            initializeDragAndDrop();
-            
-            const searchTerm = document.getElementById('searchInput').value;
-            if (searchTerm) {
-                searchItems();
-            }
-        }
-        
-        return false;
-    }
-    
-    function updateSectionProgress(catId) {
-        const category = categories[catId];
-        if (!category) return;
-        
-        const total = category.items.length;
-        const checked = category.items.filter(item => item.checked).length;
-        const percentage = total > 0 ? Math.round((checked / total) * 100) : 0;
-        
-        const progressText = document.getElementById(`progress${catId}`);
-        const progressBar = document.getElementById(`progressBar${catId}`);
-        const progressBarContainer = document.getElementById(`progressBarContainer${catId}`);
-        
-        if (progressText) progressText.textContent = `${checked}/${total}`;
-        if (progressBar) progressBar.style.width = percentage + '%';
-        if (progressBarContainer) {
-            progressBarContainer.setAttribute('data-progress', percentage + '%');
-            if (percentage > 0) {
-                progressBarContainer.classList.add('has-progress');
-            } else {
-                progressBarContainer.classList.remove('has-progress');
-            }
-        }
-    }
-    
-    function updateOverallProgress() {
-        let totalItems = 0;
-        let checkedItems = 0;
-        
-        Object.values(categories).forEach(category => {
-            totalItems += category.items.length;
-            checkedItems += category.items.filter(item => item.checked).length;
-        });
-        
-        const percentage = totalItems > 0 ? Math.round((checkedItems / totalItems) * 100) : 0;
-        
-        const progressFill = document.getElementById('overallProgressFill');
-        const progressContainer = document.getElementById('overallProgressContainer');
-        
-        if (progressFill) progressFill.style.width = percentage + '%';
-        if (progressContainer) {
-            const progressText = `Overall: ${checkedItems}/${totalItems} (${percentage}%)`;
-            progressContainer.setAttribute('data-progress', progressText);
-            
-            if (percentage > 0) {
-                progressContainer.classList.add('has-progress');
-            } else {
-                progressContainer.classList.remove('has-progress');
-            }
-        }
-    }
-    
-    function updateAllProgress() {
-        Object.keys(categories).forEach(catId => {
-            updateSectionProgress(catId);
-        });
-        updateOverallProgress();
-    }
-    
-    function toggleAllSections() {
-        const sections = document.querySelectorAll('.section');
-        const firstSection = sections[0];
-        const isCollapsed = firstSection.classList.contains('collapsed');
-        
-        sections.forEach(section => {
-            if (isCollapsed) {
-                section.classList.remove('collapsed');
-            } else {
-                section.classList.add('collapsed');
-            }
-        });
-    }
-    
-    function resetChecklist() {
-        if (confirm('Are you sure you want to reset the entire checklist? This will uncheck all items but keep all categories and item names.')) {
-            Object.values(categories).forEach(category => {
-                category.items.forEach(item => {
-                    item.checked = false;
-                });
-            });
-            
-            renderAllSections();
-            debouncedSave();
-        }
-    }
-    
-    function updateDateTime() {
-        const now = new Date();
-        const options = { 
-            weekday: 'short', 
-            year: 'numeric', 
-            month: 'short', 
-            day: 'numeric'
-        };
-        const dateStr = now.toLocaleDateString('en-US', options);
-        const timeStr = now.toLocaleTimeString('en-US', { 
-            hour: '2-digit', 
-            minute: '2-digit',
-            second: '2-digit'
-        });
-        
-        document.getElementById('currentDate').textContent = dateStr;
-        document.getElementById('currentTime').textContent = timeStr;
-    }
-    
-    updateDateTime();
-    setInterval(updateDateTime, 1000);
-    
-    loadFromGitHub();
-    
-    setInterval(() => {
-        if (!isSyncing) {
-            loadFromGitHub();
-        }
-    }, 300000);
+
+    bar.addEventListener('click', (e) => {
+        if (e.target.id !== 'authBtn') return;
+        if (signedIn) signOut(auth);
+        else signInWithPopup(auth, new GoogleAuthProvider()).catch((err) => alert('Sign-in failed: ' + err.message));
+    });
+
+    onAuthStateChanged(auth, (user) => {
+        if (unsub) { unsub(); unsub = null; }
+        ref = null; window.cloud = null; signedIn = !!user;
+        if (!user) { setBar('☁️ Not signed in. Saving on this device only.', 'Sign in with Google', true); return; }
+        ref = doc(db, 'checklists', user.uid);
+        window.cloud = { push };
+        setBar('☁️ Synced as ' + esc(user.email), 'Sign out');
+        unsub = onSnapshot(ref, (snap) => {
+            if (snap.metadata.hasPendingWrites) return;
+            if (!snap.exists()) { push(); return; }
+            const data = snap.data();
+            if (data.updatedAt === lastTs) return;
+            if (data.state && data.state.bags) window.applyRemote(data.state);
+        }, (err) => setBar('⚠️ Sync error: ' + esc(err.code || err.message), '', true));
+    });
+}
+
 </script>
 </body>
 </html>
