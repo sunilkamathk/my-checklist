@@ -2,155 +2,223 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <meta name="apple-mobile-web-app-title" content="India Trip">
     <title>India Trip Checklist</title>
     <style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+    --bg: #f2f2f7; --card: #ffffff; --card2: #f2f2f7; --text: #1c1c1e; --muted: #6e6e73;
+    --line: #d8d8de; --accent: #5856d6; --green: #34c759; --red: #ff3b30; --gift: #ff5a5f;
+    --tag: #ececff; --tagText: #3f3fa8; --ptag: #ffecec; --ptagText: #b03030;
+    --packedBg: #f4f6ff; --givenBg: #effaf1;
+    --okBg: #e6f6ea; --okText: #1e7a35; --warnBg: #fff2e0; --warnText: #b35c00;
+    --shadow: 0 1px 3px rgba(0,0,0,0.07); --bar: rgba(249,249,251,0.9);
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #000000; --card: #1c1c1e; --card2: #2c2c2e; --text: #f2f2f7; --muted: #9a9aa1;
+        --line: #38383a; --accent: #7d7aff; --gift: #ff6b6b;
+        --tag: #2a2a52; --tagText: #c9c9ff; --ptag: #45222a; --ptagText: #ffb8b8;
+        --packedBg: #1d2131; --givenBg: #182a1e;
+        --okBg: #15301d; --okText: #7ee29a; --warnBg: #3a2a12; --warnText: #ffc066;
+        --shadow: none; --bar: rgba(22,22,24,0.9);
+    }
+}
 
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; overflow-x: hidden; }
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    min-height: 100vh;
-    padding: 8px;
-    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+    font-size: 16px; line-height: 1.35; background: var(--bg); color: var(--text);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(92px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+    overflow-x: hidden;
 }
+.container { max-width: 760px; margin: 0 auto; padding: 10px 14px 0; }
 
-.container {
-    max-width: 900px;
-    margin: 0 auto;
-    background: white;
-    border-radius: 12px;
-    padding: 12px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-}
-
-h1 { text-align: center; color: #667eea; font-size: 1.5em; }
-.subtitle { text-align: center; color: #666; font-size: 0.75em; margin-bottom: 10px; }
-
-/* Summary */
-.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-.stat { background: #f0f4ff; border-radius: 8px; padding: 6px 8px; }
-.stat.gift { background: #fff5f5; }
-.stat.doc { background: #f0fff4; }
-.stat-label { font-size: 0.7em; font-weight: bold; color: #555; }
-.stat-num { font-size: 0.95em; font-weight: bold; color: #333; }
-.bar { height: 6px; background: #e0e0e0; border-radius: 6px; overflow: hidden; margin: 4px 0; }
-.bar div { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); transition: width 0.4s; }
-.stat.gift .bar div { background: linear-gradient(90deg, #fc8181, #f56565); }
-.stat.doc .bar div { background: linear-gradient(90deg, #48bb78, #38a169); }
+/* Header */
+.hero { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; }
+.hero h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.hero .subtitle { font-size: 13px; opacity: 0.9; margin-top: 2px; }
 
 /* Cloud sync bar */
-.auth-bar { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap;
-    background: #e8f5e9; color: #2e7d32; border-radius: 6px; padding: 5px 8px; margin-bottom: 8px; font-size: 0.72em; font-weight: 500; }
-.auth-bar.warn { background: #fff3e0; color: #ef6c00; }
+.auth-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    background: var(--okBg); color: var(--okText); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px; font-weight: 500; }
+.auth-bar.warn { background: var(--warnBg); color: var(--warnText); }
+.auth-bar span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.auth-bar .btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
 
-/* Tabs */
-.tabs { display: flex; gap: 4px; margin-bottom: 8px; overflow-x: auto; }
-.tabs button {
-    flex: 1; padding: 8px 6px; border: none; border-radius: 8px;
-    background: #edf0ff; color: #555; font-weight: bold; font-size: 0.8em;
-    cursor: pointer; white-space: nowrap;
-}
-.tabs button.active { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+/* Progress cards */
+.summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+.stat { background: var(--card); border-radius: 14px; padding: 10px; box-shadow: var(--shadow); min-width: 0; overflow: hidden; }
+.stat-label { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-num { font-size: 18px; font-weight: 700; margin-top: 2px; }
+.stat-num small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.bar { height: 6px; background: var(--card2); border-radius: 6px; overflow: hidden; margin-top: 6px; }
+.bar div { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); transition: width 0.4s; }
+.stat.gift .bar div { background: linear-gradient(90deg, #ff8a8a, #ff5a5f); }
+.stat.doc .bar div { background: linear-gradient(90deg, #5fd17a, #34c759); }
 
-/* Toolbar and buttons */
-.toolbar { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
-.toolbar input { flex: 1; min-width: 140px; }
+/* Bottom tab bar (iOS style) */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center;
+    background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-top: 0.5px solid var(--line); padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+.tabs button { flex: 1; min-width: 0; max-width: 140px; min-height: 52px; border: none; background: none; color: var(--muted);
+    font: 600 11px -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+.tabs .ti { font-size: 23px; line-height: 1; transition: transform 0.15s; }
+.tabs button:not(.active) .ti { opacity: 0.55; filter: grayscale(0.7); }
+.tabs button.active { color: var(--accent); }
+.tabs button.active .ti { transform: scale(1.08); }
+
+/* Sticky search toolbar */
+.toolbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px;
+    padding: 8px 0; background: var(--bg); }
 input[type=text], select {
-    padding: 6px 8px; border: 1px solid #b7c0f5; border-radius: 6px;
-    font-size: 0.85em; outline: none; background: white;
+    font: 16px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 44px; outline: none; min-width: 0;
 }
-input[type=text]:focus, select:focus { border-color: #764ba2; }
-.btn {
-    padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer;
-    font-size: 0.8em; font-weight: bold; background: #cbd5e0; color: #333;
-}
-.btn.primary { background: linear-gradient(135deg, #48bb78, #38a169); color: white; }
-.btn.danger { background: #ff6b6b; color: white; }
-.btn:hover { filter: brightness(1.08); }
+input[type=text]:focus, select:focus { border-color: var(--accent); }
+.toolbar select { max-width: 130px; }
+.btn { min-height: 44px; padding: 0 16px; border: none; border-radius: 10px; cursor: pointer;
+    font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif; background: var(--card2); color: var(--text); }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.danger { background: var(--red); color: #fff; }
+.btn:active { opacity: 0.75; }
+.hint { font-size: 13px; color: var(--muted); padding: 2px 4px 10px; }
 
-/* Sections */
-.section { background: #f8f9fa; border-radius: 8px; padding: 8px; margin-bottom: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.08); }
-.section-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 6px; }
-.section h2 { font-size: 1em; color: #333; }
-.pill { background: #667eea; color: white; border-radius: 12px; padding: 3px 8px; font-size: 0.7em; font-weight: bold; }
-.pill.done { background: #38a169; }
+/* Grouped sections */
+.section { background: var(--card); border-radius: 14px; margin-bottom: 12px; box-shadow: var(--shadow); overflow: hidden; transition: box-shadow 0.15s; }
+.section-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px; min-height: 50px; }
+.section-header[data-act] { cursor: pointer; }
+.section h2 { font-size: 17px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.caret { display: inline-block; color: var(--muted); font-size: 13px; transition: transform 0.2s; }
+.section.collapsed .caret { transform: rotate(-90deg); }
+.pill { background: var(--accent); color: #fff; border-radius: 12px; padding: 3px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.pill.done { background: var(--green); }
 .section.collapsed .list { display: none; }
 .list { list-style: none; }
-.empty { color: #999; font-size: 0.8em; padding: 6px 4px; }
+.empty { color: var(--muted); font-size: 14px; padding: 12px 14px; border-top: 0.5px solid var(--line); }
+.pad { padding: 0 14px 12px; }
 
-/* Items */
-.item {
-    display: flex; align-items: center; gap: 8px; background: white;
-    padding: 6px 8px; margin-bottom: 4px; border-radius: 6px;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
-}
-.item.packed { background: #f4f8ff; }
-.item.given { background: #eef7ee; }
-.item-main { flex: 1; min-width: 0; }
-.item-name { font-size: 0.85em; color: #333; }
-.item.given .item-name { text-decoration: line-through; color: #999; }
-.item-meta { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
-.tag { font-size: 0.65em; padding: 1px 6px; border-radius: 10px; background: #e9ecff; color: #4a56b0; }
-.tag.person { background: #ffe9e9; color: #b03a3a; }
-.chk { display: flex; flex-direction: column; align-items: center; font-size: 0.65em; color: #666; cursor: pointer; width: 34px; }
-.chk input { width: 18px; height: 18px; cursor: pointer; accent-color: #667eea; }
-.chk.gift input { accent-color: #f56565; }
-.chk input:disabled { cursor: not-allowed; opacity: 0.4; }
-.chk-spacer { width: 34px; }
-.icon-btn { border: none; border-radius: 4px; padding: 3px 7px; cursor: pointer; font-size: 0.75em; font-weight: bold; }
-.icon-btn.edit { background: #ffd700; }
-.icon-btn.del { background: #ff6b6b; color: white; }
+/* Item rows */
+.item { display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 10px; min-height: 58px;
+    border-top: 0.5px solid var(--line); background: var(--card); list-style: none; }
+.item.packed { background: var(--packedBg); }
+.item.given { background: var(--givenBg); }
+.drag-handle { color: var(--muted); font-size: 18px; letter-spacing: -3px; padding: 10px 6px 10px 2px; cursor: grab;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.chk { width: 46px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--muted); cursor: pointer; flex-shrink: 0; }
+.chk input { width: 24px; height: 24px; cursor: pointer; accent-color: var(--accent); }
+.chk.gift input { accent-color: var(--gift); }
+.chk input:disabled { cursor: not-allowed; opacity: 0.3; }
+.move-sel { margin-top: 6px; min-height: 36px; font-size: 14px; max-width: 100%; border-color: var(--accent); color: var(--accent); }
+.section[data-bag=""] { border: 2px dashed var(--accent); }
+.section[data-bag=""] .section-header { background: var(--tag); }
+.item-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.item-main[data-act] { cursor: pointer; }
+.item-text { flex: 1; min-width: 0; }
+.item-name { font-size: 16px; overflow-wrap: anywhere; }
+.item.given .item-name { text-decoration: line-through; color: var(--muted); }
+.item-meta { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.item-meta:empty { display: none; }
+.tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--tag); color: var(--tagText); }
+.tag.person { background: var(--ptag); color: var(--ptagText); }
+.chev { color: var(--muted); font-size: 22px; line-height: 1; opacity: 0.6; }
+.icon-btn { min-width: 44px; min-height: 44px; border: none; border-radius: 10px; cursor: pointer; font-size: 18px; font-weight: 700; flex-shrink: 0; }
+.icon-btn.del { background: transparent; color: var(--red); }
 
-/* Forms and manage */
-.add-row { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
-.add-row input { flex: 1; min-width: 120px; }
-.rename-row { display: flex; gap: 6px; margin-bottom: 4px; align-items: center; }
+/* Dragging */
+body.dragging { user-select: none; -webkit-user-select: none; }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; border-radius: 14px; border-top: none;
+    box-shadow: 0 14px 34px rgba(0,0,0,0.35); opacity: 0.96; will-change: transform; }
+.item.drag-src { opacity: 0.35; }
+.section.drop-target { box-shadow: 0 0 0 3px var(--accent); }
+.section.drop-target .section-header { background: var(--tag); }
+
+/* Summary tab */
+.seg { display: flex; background: var(--card2); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+.seg button { flex: 1; min-height: 36px; border: none; background: none; border-radius: 8px; cursor: pointer;
+    font: 600 14px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--muted); }
+.seg button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+.sum-card { background: var(--card); border-radius: 14px; overflow: hidden; margin-bottom: 14px; box-shadow: var(--shadow); }
+.sum-card h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 12px 14px 6px; }
+table.sum { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.sum th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 6px 14px; }
+table.sum td { padding: 10px 14px; border-top: 0.5px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+table.sum .num { text-align: center; width: 62px; padding-left: 4px; padding-right: 4px; }
+table.sum tr.grp td { background: var(--card2); font-weight: 600; font-size: 14px; }
+table.sum tr[data-act] { cursor: pointer; }
+.grp-count { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.si-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+tr.done-row .si-name { color: var(--muted); }
+.todo { color: var(--muted); font-size: 18px; }
+.na { color: var(--line); }
+
+/* Forms, manage, dialog */
+.add-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.add-row input { flex: 1 1 160px; }
+.rename-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
 .rename-row input { flex: 1; }
-.note { background: #fff9c4; border-left: 3px solid #fbc02d; padding: 6px 8px; border-radius: 4px; font-size: 0.75em; color: #555; margin-bottom: 8px; }
-
-dialog { border: none; border-radius: 12px; padding: 16px; width: min(92vw, 400px); margin: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
-dialog::backdrop { background: rgba(0,0,0,0.4); }
-dialog label { display: block; font-size: 0.8em; color: #555; margin-top: 10px; }
+.note { background: var(--warnBg); color: var(--warnText); padding: 10px 12px; border-radius: 12px; font-size: 13px; margin-bottom: 12px; }
+dialog { border: none; border-radius: 18px; padding: 18px; width: min(94vw, 420px); margin: auto;
+    background: var(--card); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
+dialog::backdrop { background: rgba(0,0,0,0.45); }
+dialog h3 { font-size: 19px; }
+dialog label { display: block; font-size: 14px; color: var(--muted); margin-top: 12px; }
 dialog input, dialog select { width: 100%; margin-top: 4px; }
-.dlg-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.dlg-actions { display: flex; gap: 8px; margin-top: 18px; }
+.dlg-actions .spacer { flex: 1; }
 
-@media (max-width: 430px) {
-    .summary { grid-template-columns: 1fr; }
-    .item-actions-hide { display: none; }
+.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    max-width: 90vw; background: rgba(30,30,32,0.92); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px;
+    z-index: 60; opacity: 0; transition: opacity 0.2s; pointer-events: none; text-align: center; }
+.toast.show { opacity: 1; }
+
+@media (max-width: 500px) {
+    .toolbar .lbl { display: none; }
+    .toolbar .btn { padding: 0 14px; font-size: 22px; font-weight: 500; }
 }
-
+@media (min-width: 700px) {
+    .hero h1 { font-size: 26px; }
+}
 </style>
 </head>
 <body>
 <div class="container">
-    <h1>🇮🇳 India Trip Checklist</h1>
-    <div class="subtitle">Pack it. Track it. Hand it over.</div>
+    <header class="hero">
+        <h1>🇮🇳 India Trip Checklist</h1>
+        <div class="subtitle">Pack it. Track it. Hand it over.</div>
+    </header>
 
     <div class="auth-bar" id="authBar">☁️ Loading sync...</div>
 
     <div class="summary" id="summary"></div>
 
-    <nav class="tabs" id="tabs">
-        <button data-act="tab" data-id="bags" class="active">🧳 By Bag</button>
-        <button data-act="tab" data-id="people">🎁 By Person</button>
-        <button data-act="tab" data-id="docs">🛂 My Documents</button>
-        <button data-act="tab" data-id="manage">⚙️ Manage</button>
-    </nav>
-
     <div class="toolbar" id="toolbar">
-        <input type="text" id="q" placeholder="Search item, bag or person...">
-        <select id="filter">
+        <input type="text" id="q" placeholder="Search item, bag or person" enterkeyhint="search">
+        <select id="filter" aria-label="Filter">
             <option value="all">All items</option>
             <option value="unpacked">Not packed yet</option>
             <option value="gifts">Gifts only</option>
             <option value="notgiven">Gifts not yet given</option>
         </select>
-        <button class="btn primary" data-act="addItem">+ Add item</button>
+        <button class="btn primary" data-act="addItem" aria-label="Add item">+<span class="lbl"> Add item</span></button>
     </div>
 
     <main id="view"></main>
 </div>
+
+<nav class="tabs" id="tabs">
+    <button data-act="tab" data-id="bags" class="active"><span class="ti">🧳</span>Bags</button>
+    <button data-act="tab" data-id="people"><span class="ti">🎁</span>People</button>
+    <button data-act="tab" data-id="summary"><span class="ti">📋</span>Summary</button>
+    <button data-act="tab" data-id="docs"><span class="ti">🛂</span>Documents</button>
+    <button data-act="tab" data-id="manage"><span class="ti">⚙️</span>Manage</button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <dialog id="itemDialog">
     <form id="itemForm">
@@ -165,6 +233,8 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
             <select id="fPerson"></select>
         </label>
         <div class="dlg-actions">
+            <button type="button" class="btn danger" id="dlgDelete" data-act="dlgDelete">Delete</button>
+            <span class="spacer"></span>
             <button type="button" class="btn" data-act="dlgCancel">Cancel</button>
             <button type="submit" class="btn primary">Save</button>
         </div>
@@ -230,7 +300,7 @@ function save() {
     if (window.cloud) window.cloud.push();
 }
 
-function bagName(id) { const b = state.bags.find((x) => x.id === id); return b ? b.name : 'No bag assigned'; }
+function bagName(id) { const b = state.bags.find((x) => x.id === id); return b ? b.name : 'Not in a suitcase yet'; }
 function personName(id) { const p = state.people.find((x) => x.id === id); return p ? p.name : ''; }
 
 function stats() {
@@ -248,20 +318,20 @@ function stats() {
 
 </script>
 <script>
-// Rendering: summary, bag view, person view, documents view
-const ui = { tab: 'bags', q: '', filter: 'all', collapsed: {}, editId: null };
+// Rendering: progress cards, bag view, person view, documents view
+const ui = { tab: 'bags', q: '', filter: 'all', collapsed: {}, editId: null, sumBy: 'bag' };
 
 function pct(a, b) { return b ? Math.round((a / b) * 100) : 0; }
 
 function renderSummary() {
     const s = stats();
     const box = (cls, label, a, b) => `<div class="stat ${cls}"><div class="stat-label">${label}</div>
-        <div class="bar"><div style="width:${pct(a, b)}%"></div></div>
-        <div class="stat-num">${a}/${b} (${pct(a, b)}%)</div></div>`;
+        <div class="stat-num">${a}/${b} <small>${pct(a, b)}%</small></div>
+        <div class="bar"><div style="width:${pct(a, b)}%"></div></div></div>`;
     $('summary').innerHTML =
         box('', '📦 Packed', s.packed, s.total) +
-        box('gift', '🎁 Gifts given', s.given, s.giftTotal) +
-        box('doc', '🛂 Documents ready', s.docDone, s.docTotal);
+        box('gift', '🎁 Given', s.given, s.giftTotal) +
+        box('doc', '🛂 Docs ready', s.docDone, s.docTotal);
 }
 
 function matches(it) {
@@ -273,46 +343,63 @@ function matches(it) {
     return true;
 }
 
-function itemRow(it, showBag, showPerson) {
+function itemRow(it, showBag, showPerson, handle) {
     const gift = !!it.personId;
-    const giveBox = gift
-        ? `<label class="chk gift" title="Tick once you have handed this gift over in India">
-             <input type="checkbox" data-act="give" data-id="${it.id}" ${it.given ? 'checked' : ''} ${it.packed ? '' : 'disabled'}>Given</label>`
-        : '<span class="chk-spacer"></span>';
+    const inBag = hasBag(it);
+    const giveTitle = !gift ? 'Assign a recipient (tap the item) to enable Given'
+        : (it.packed ? 'Tick once you have handed this gift over in India' : 'Pack this item first');
+    const giveBox = `<label class="chk gift" title="${giveTitle}">
+             <input type="checkbox" data-act="give" data-id="${it.id}" ${it.given ? 'checked' : ''} ${(gift && it.packed) ? '' : 'disabled'}>Given</label>`;
     const tags =
         (showBag ? `<span class="tag">🧳 ${esc(bagName(it.bagId))}</span>` : '') +
         (showPerson && gift ? `<span class="tag person">🎁 for ${esc(personName(it.personId))}</span>` : '');
-    return `<li class="item ${it.packed ? 'packed' : ''} ${it.given ? 'given' : ''}">
-        <label class="chk" title="Tick once this is packed in its bag">
-            <input type="checkbox" data-act="pack" data-id="${it.id}" ${it.packed ? 'checked' : ''}>Packed</label>
+    const mover = (handle && !inBag && state.bags.length)
+        ? `<select class="move-sel" data-act="moveBag" data-id="${it.id}" aria-label="Move to a suitcase">
+            <option value="">Move to suitcase…</option>${state.bags.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>` : '';
+    return `<li class="item ${it.packed ? 'packed' : ''} ${it.given ? 'given' : ''}" data-id="${it.id}">
+        ${handle ? '<span class="drag-handle" title="Drag to another suitcase" aria-label="Drag to another suitcase">⋮⋮</span>' : ''}
+        <label class="chk" title="${inBag ? 'Tick once this is packed in its bag' : 'Put it in a suitcase first'}">
+            <input type="checkbox" data-act="pack" data-id="${it.id}" ${it.packed ? 'checked' : ''} ${inBag ? '' : 'disabled'}>Packed</label>
         ${giveBox}
-        <div class="item-main"><div class="item-name">${esc(it.name)}</div><div class="item-meta">${tags}</div></div>
-        <button class="icon-btn edit" data-act="edit" data-id="${it.id}">✎</button>
-        <button class="icon-btn del" data-act="del" data-id="${it.id}">×</button></li>`;
+        <div class="item-main" data-act="edit" data-id="${it.id}" title="Tap to edit">
+            <div class="item-text"><div class="item-name">${esc(it.name)}</div><div class="item-meta">${tags}</div>${mover}</div>
+            <span class="chev">›</span></div></li>`;
 }
 
-function section(key, title, count, doneCount, itemsHtml) {
+function section(key, title, count, doneCount, itemsHtml, attrs) {
     const collapsed = ui.collapsed[key] ? 'collapsed' : '';
     const done = count > 0 && doneCount === count ? 'done' : '';
-    return `<div class="section ${collapsed}">
+    return `<div class="section ${collapsed}" ${attrs || ''}>
         <div class="section-header" data-act="collapse" data-id="${esc(key)}">
-            <h2>${esc(title)}</h2><span class="pill ${done}">${doneCount}/${count}</span></div>
+            <h2><span class="caret">▾</span> ${esc(title)}</h2><span class="pill ${done}">${doneCount}/${count}</span></div>
         <ul class="list">${itemsHtml || '<li class="empty">Nothing here yet.</li>'}</ul></div>`;
 }
 
 const byName = (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase());
 
+function hasBag(i) { return !!state.bags.find((b) => b.id === i.bagId); }
+
+function bagGroups() {
+    const pool = { id: '', name: 'Not in a suitcase yet', pool: true, items: state.items.filter((i) => !hasBag(i)) };
+    return [pool].concat(state.bags.map((b) => ({ id: b.id, name: b.name, items: state.items.filter((i) => i.bagId === b.id) })));
+}
+
 function renderBags() {
-    const groups = state.bags.map((b) => ({ id: b.id, name: '🧳 ' + b.name }));
-    if (state.items.some((i) => !state.bags.find((b) => b.id === i.bagId))) {
-        groups.push({ id: '', name: '⚠️ No bag assigned' });
-    }
-    return groups.map((g) => {
-        const all = state.items.filter((i) => (i.bagId || '') === g.id || (!g.id && !state.bags.find((b) => b.id === i.bagId)));
-        const shown = all.filter(matches).sort(byName);
-        return section('bag' + g.id, g.name, all.length, all.filter((i) => i.packed).length,
-            shown.map((i) => itemRow(i, false, true)).join(''));
+    const searching = !!ui.q.trim() || ui.filter !== 'all';
+    const hint = searching
+        ? '<div class="hint">Showing only suitcases with matching items.</div>'
+        : '<div class="hint">Bought something but not sure where it goes? Add it to <b>Not in a suitcase yet</b>, then drag ⋮⋮ or use Move to suitcase. Tap an item to edit it.</div>'
+          + `<div class="add-row"><input type="text" id="quickName" placeholder="Quick add an item you bought" enterkeyhint="done">
+            <button class="btn primary" data-act="quickAdd">+ Add</button></div>`;
+    const out = bagGroups().map((g) => {
+        const shown = g.items.filter(matches).sort(byName);
+        if (searching && !shown.length) return '';
+        const rows = shown.map((i) => itemRow(i, false, true, true)).join('')
+            || (g.pool && !g.items.length ? '<li class="empty">Nothing waiting. Items you have bought but not yet placed in a suitcase show up here.</li>' : '');
+        return section('bag' + g.id, (g.pool ? '📥 ' : '🧳 ') + g.name, g.items.length, g.items.filter((i) => i.packed).length,
+            rows, `data-bag="${esc(g.id)}"`);
     }).join('');
+    return hint + (out || '<div class="empty">No items match your search.</div>');
 }
 
 function renderPeople() {
@@ -320,19 +407,19 @@ function renderPeople() {
         const all = state.items.filter((i) => i.personId === p.id);
         const shown = all.filter(matches).sort(byName);
         const given = all.filter((i) => i.given).length;
-        return section('person' + p.id, '🎁 ' + p.name + ' (given)', all.length, given,
-            shown.map((i) => itemRow(i, true, false)).join('') || (all.length ? '' : '<li class="empty">No gifts assigned yet.</li>'));
+        return section('person' + p.id, '🎁 ' + p.name, all.length, given,
+            shown.map((i) => itemRow(i, true, false, false)).join('') || (all.length ? '' : '<li class="empty">No gifts assigned yet.</li>'));
     }).join('');
 }
 
 function renderDocs() {
     const rows = state.docs.map((d) => `<li class="item ${d.done ? 'given' : ''}">
         <label class="chk"><input type="checkbox" data-act="doc" data-id="${d.id}" ${d.done ? 'checked' : ''}>Ready</label>
-        <div class="item-main"><div class="item-name">${esc(d.name)}</div>
-            <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div></div>
-        <button class="icon-btn del" data-act="delDoc" data-id="${d.id}">×</button></li>`).join('');
-    return `<div class="add-row"><input type="text" id="docName" placeholder="Document name...">
-        <input type="text" id="docWhere" placeholder="Where is it? (carry-on, wallet...)">
+        <div class="item-main"><div class="item-text"><div class="item-name">${esc(d.name)}</div>
+            <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div></div></div>
+        <button class="icon-btn del" data-act="delDoc" data-id="${d.id}" aria-label="Delete document">×</button></li>`).join('');
+    return `<div class="add-row"><input type="text" id="docName" placeholder="Document name">
+        <input type="text" id="docWhere" placeholder="Where is it? (carry-on, wallet)">
         <button class="btn primary" data-act="addDoc">+ Add</button></div>
         ${section('docs', '🛂 Passport and important documents', state.docs.length, state.docs.filter((d) => d.done).length, rows)}`;
 }
@@ -340,9 +427,61 @@ function renderDocs() {
 function renderAll() {
     renderSummary();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.id === ui.tab));
-    $('toolbar').style.display = (ui.tab === 'bags' || ui.tab === 'people') ? 'flex' : 'none';
-    const views = { bags: renderBags, people: renderPeople, docs: renderDocs, manage: renderManage };
+    $('toolbar').style.display = ['bags', 'people', 'summary'].includes(ui.tab) ? '' : 'none';
+    const views = { bags: renderBags, people: renderPeople, summary: renderOverview, docs: renderDocs, manage: renderManage };
     $('view').innerHTML = views[ui.tab]();
+    if (ui.focusQuick && $('quickName')) $('quickName').focus();
+    ui.focusQuick = false;
+}
+
+</script>
+<script>
+// Summary tab: at-a-glance counts and a where-is-everything table
+const tick = (on, enabled) => on ? '✅' : (enabled ? '<span class="todo">○</span>' : '<span class="na">–</span>');
+
+function sumRows(list, sub) {
+    return list.sort(byName).map((i) => {
+        const done = i.personId ? i.given : i.packed;
+        const s = sub(i);
+        return `<tr class="${done ? 'done-row' : ''}" data-act="edit" data-id="${i.id}">
+            <td><div class="si-name">${esc(i.name)}</div>${s ? `<div class="si-sub">${s}</div>` : ''}</td>
+            <td class="num">${tick(i.packed, true)}</td><td class="num">${tick(i.given, !!i.personId)}</td></tr>`;
+    }).join('');
+}
+
+function overviewGroups(byBag) {
+    if (byBag) return bagGroups().filter((g) => !g.pool || g.items.length).map((g) => ({ name: (g.pool ? '📥 ' : '🧳 ') + g.name, items: g.items }));
+    const known = (i) => !!state.people.find((p) => p.id === i.personId);
+    return state.people.map((p) => ({ name: '🎁 ' + p.name, items: state.items.filter((i) => i.personId === p.id) }))
+        .concat([{ name: '🎒 Not gifts', items: state.items.filter((i) => !known(i)), noGift: true }]);
+}
+
+function renderOverview() {
+    const byBag = ui.sumBy === 'bag';
+    const groups = overviewGroups(byBag);
+    const glance = groups.filter((g) => byBag || g.items.length || !g.noGift).map((g) => {
+        const gifts = g.items.filter((i) => i.personId);
+        const last = g.noGift ? '–' : (byBag ? gifts.length : gifts.filter((i) => i.given).length);
+        return `<tr><td>${esc(g.name)}</td><td class="num">${g.items.length}</td>
+            <td class="num">${g.items.filter((i) => i.packed).length}</td><td class="num">${last}</td></tr>`;
+    }).join('');
+    const detail = groups.map((g) => {
+        const shown = g.items.filter(matches);
+        if (!shown.length) return '';
+        const sub = byBag
+            ? (i) => (i.personId ? '🎁 for ' + esc(personName(i.personId)) : '')
+            : (i) => '🧳 ' + esc(bagName(i.bagId));
+        return `<tr class="grp"><td colspan="3">${esc(g.name)}<span class="grp-count">${shown.length}</span></td></tr>` + sumRows(shown, sub);
+    }).join('');
+    return `<div class="seg">
+        <button data-act="sumBy" data-id="bag" class="${byBag ? 'active' : ''}">By suitcase</button>
+        <button data-act="sumBy" data-id="person" class="${byBag ? '' : 'active'}">By person</button></div>
+      <div class="sum-card"><h3>At a glance</h3><table class="sum">
+        <thead><tr><th>${byBag ? 'Suitcase' : 'Person'}</th><th class="num">Items</th><th class="num">Packed</th><th class="num">${byBag ? 'Gifts' : 'Given'}</th></tr></thead>
+        <tbody>${glance}</tbody></table></div>
+      <div class="sum-card"><h3>Where is everything</h3><table class="sum">
+        <thead><tr><th>Item</th><th class="num">Packed</th><th class="num">Given</th></tr></thead>
+        <tbody>${detail || '<tr><td colspan="3" class="empty">No items match.</td></tr>'}</tbody></table></div>`;
 }
 
 </script>
@@ -351,24 +490,24 @@ function renderAll() {
 function renameRows(list, kind) {
     return list.map((x) => `<div class="rename-row">
         <input type="text" value="${esc(x.name)}" data-act="rename${kind}" data-id="${x.id}">
-        <button class="icon-btn del" data-act="del${kind}" data-id="${x.id}">×</button></div>`).join('');
+        <button class="icon-btn del" data-act="del${kind}" data-id="${x.id}" aria-label="Delete">×</button></div>`).join('');
 }
 
 function renderManage() {
-    return `<div class="note">Everything is saved in this browser only. Use Export to back it up or move it to another device.</div>
-    <div class="section"><div class="section-header"><h2>🧳 Bags (${state.bags.length})</h2></div>
+    return `<div class="note">When you are signed in, every change syncs to the cloud. Export a backup before you travel, just in case.</div>
+    <div class="section"><div class="section-header"><h2>🧳 Bags (${state.bags.length})</h2></div><div class="pad">
         ${renameRows(state.bags, 'Bag')}
-        <div class="add-row"><input type="text" id="newBag" placeholder="New bag name...">
-            <button class="btn primary" data-act="addBag">+ Add bag</button></div></div>
-    <div class="section"><div class="section-header"><h2>👥 People (${state.people.length})</h2></div>
+        <div class="add-row"><input type="text" id="newBag" placeholder="New bag name">
+            <button class="btn primary" data-act="addBag">+ Add bag</button></div></div></div>
+    <div class="section"><div class="section-header"><h2>👥 People (${state.people.length})</h2></div><div class="pad">
         ${renameRows(state.people, 'Person')}
-        <div class="add-row"><input type="text" id="newPerson" placeholder="New person name...">
-            <button class="btn primary" data-act="addPerson">+ Add person</button></div></div>
-    <div class="section"><div class="section-header"><h2>💾 Backup</h2></div>
+        <div class="add-row"><input type="text" id="newPerson" placeholder="New person name">
+            <button class="btn primary" data-act="addPerson">+ Add person</button></div></div></div>
+    <div class="section"><div class="section-header"><h2>💾 Backup</h2></div><div class="pad">
         <div class="add-row">
             <button class="btn primary" data-act="export">Export JSON</button>
             <button class="btn" data-act="import">Import JSON</button>
-            <button class="btn danger" data-act="reset">Reset everything</button></div></div>`;
+            <button class="btn danger" data-act="reset">Reset everything</button></div></div></div>`;
 }
 
 </script>
@@ -377,14 +516,17 @@ function renderManage() {
 function openItemDialog(id) {
     ui.editId = id || null;
     const it = id ? state.items.find((x) => x.id === id) : null;
+    if (id && !it) return;
     $('dlgTitle').textContent = it ? 'Edit item' : 'Add item';
+    $('dlgDelete').style.display = it ? '' : 'none';
     $('fName').value = it ? it.name : '';
-    $('fBag').innerHTML = state.bags.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+    $('fBag').innerHTML = '<option value="">📥 Not in a suitcase yet</option>' +
+        state.bags.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
     $('fPerson').innerHTML = '<option value="">Not a gift</option>' +
         state.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
     if (it) { $('fBag').value = it.bagId; $('fPerson').value = it.personId; }
     $('itemDialog').showModal();
-    $('fName').focus();
+    if (!it) $('fName').focus();
 }
 
 function saveItemDialog(e) {
@@ -396,6 +538,7 @@ function saveItemDialog(e) {
         const it = state.items.find((x) => x.id === ui.editId);
         if (it.personId !== personId) it.given = false;
         Object.assign(it, { name, bagId, personId });
+        if (!bagId) { it.packed = false; it.given = false; }
     } else {
         state.items.push({ id: uid(), name, bagId, personId, packed: false, given: false });
     }
@@ -420,13 +563,13 @@ function addNamed(inputId, list) {
 }
 
 function removeBag(id) {
-    if (!confirm('Delete this bag? Its items stay but will show as No bag assigned.')) return;
+    if (!confirm('Delete this bag? Its items move back to Not in a suitcase yet.')) return true;
     state.bags = state.bags.filter((b) => b.id !== id);
-    state.items.forEach((i) => { if (i.bagId === id) i.bagId = ''; });
+    state.items.forEach((i) => { if (i.bagId === id) { i.bagId = ''; i.packed = false; i.given = false; } });
 }
 
 function removePerson(id) {
-    if (!confirm('Delete this person? Their gifts become normal items.')) return;
+    if (!confirm('Delete this person? Their gifts become normal items.')) return true;
     state.people = state.people.filter((p) => p.id !== id);
     state.items.forEach((i) => { if (i.personId === id) { i.personId = ''; i.given = false; } });
 }
@@ -450,34 +593,59 @@ function importData(file) {
     r.readAsText(file);
 }
 
+function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// Return true = nothing to do, 'view' = re-render without saving, undefined = save and re-render
 const clickActs = {
-    tab: (id) => { ui.tab = id; },
+    tab: (id) => { ui.tab = id; window.scrollTo(0, 0); return 'view'; },
+    collapse: (id) => { ui.collapsed[id] = !ui.collapsed[id]; return 'view'; },
+    sumBy: (id) => { ui.sumBy = id; return 'view'; },
     addItem: () => { openItemDialog(); return true; },
+    quickAdd: () => {
+        const name = $('quickName').value.trim();
+        if (!name) { $('quickName').focus(); return true; }
+        state.items.push({ id: uid(), name, bagId: '', personId: '', packed: false, given: false });
+        ui.focusQuick = true;
+    },
     dlgCancel: () => { $('itemDialog').close(); return true; },
+    dlgDelete: () => {
+        if (!ui.editId || !confirm('Delete this item?')) return true;
+        state.items = state.items.filter((i) => i.id !== ui.editId);
+        $('itemDialog').close();
+    },
     edit: (id) => { openItemDialog(id); return true; },
     del: (id) => { if (!confirm('Delete this item?')) return true; state.items = state.items.filter((i) => i.id !== id); },
-    collapse: (id) => { ui.collapsed[id] = !ui.collapsed[id]; },
     addDoc: () => {
         const name = $('docName').value.trim();
-        if (name) state.docs.push({ id: uid(), name, where: $('docWhere').value.trim(), done: false });
+        if (!name) return true;
+        state.docs.push({ id: uid(), name, where: $('docWhere').value.trim(), done: false });
     },
-    delDoc: (id) => { state.docs = state.docs.filter((d) => d.id !== id); },
+    delDoc: (id) => { if (!confirm('Delete this document?')) return true; state.docs = state.docs.filter((d) => d.id !== id); },
     addBag: () => addNamed('newBag', 'bags'),
     addPerson: () => addNamed('newPerson', 'people'),
     delBag: removeBag,
     delPerson: removePerson,
     export: () => { exportData(); return true; },
     import: () => { $('importFile').click(); return true; },
-    reset: () => { if (confirm('Erase everything and start over?')) state = defaults(); }
+    reset: () => { if (!confirm('Erase everything and start over?')) return true; state = defaults(); }
 };
 
 function onClick(e) {
+    if (Date.now() - drag.justDropped < 400) return;
     const el = e.target.closest('[data-act]');
-    if (!el || el.tagName === 'INPUT') return;
+    if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
     const fn = clickActs[el.dataset.act];
     if (!fn) return;
-    if (fn(el.dataset.id) === true) return;
-    save(); renderAll();
+    const r = fn(el.dataset.id);
+    if (r === true) return;
+    if (r !== 'view') save();
+    renderAll();
 }
 
 function onChange(e) {
@@ -487,6 +655,11 @@ function onChange(e) {
         pack: () => togglePack(it, t.checked),
         give: () => toggleGive(it, t.checked),
         doc: () => { state.docs.find((d) => d.id === id).done = t.checked; },
+        moveBag: () => {
+            if (!t.value || !it) return;
+            it.bagId = t.value;
+            toast('Moved ' + it.name + ' to ' + bagName(it.bagId));
+        },
         renameBag: () => { state.bags.find((b) => b.id === id).name = t.value.trim() || 'Unnamed bag'; },
         renamePerson: () => { state.people.find((p) => p.id === id).name = t.value.trim() || 'Unnamed'; }
     };
@@ -497,9 +670,102 @@ function onChange(e) {
 
 </script>
 <script>
+// Drag items between suitcases with mouse or finger (Pointer Events, works on iPhone Safari)
+const drag = { it: null, ghost: null, src: null, over: null, x: 0, y: 0, dx: 0, dy: 0, raf: 0, pending: null, justDropped: 0 };
+
+function dropTargetAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest('.section[data-bag]') : null;
+}
+
+function setOver(sec) {
+    if (drag.over === sec) return;
+    if (drag.over) drag.over.classList.remove('drop-target');
+    drag.over = sec;
+    if (sec) sec.classList.add('drop-target');
+}
+
+function startDrag(e) {
+    const h = e.target.closest('.drag-handle');
+    if (!h || drag.it || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const li = h.closest('.item');
+    const it = li && state.items.find((x) => x.id === li.dataset.id);
+    if (!it) return;
+    e.preventDefault();
+    const r = li.getBoundingClientRect();
+    drag.it = it; drag.src = li;
+    drag.dx = e.clientX - r.left; drag.dy = e.clientY - r.top;
+    drag.ghost = li.cloneNode(true);
+    drag.ghost.classList.add('drag-ghost');
+    drag.ghost.style.width = r.width + 'px';
+    document.body.appendChild(drag.ghost);
+    li.classList.add('drag-src');
+    document.body.classList.add('dragging');
+    moveDrag(e);
+    drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function moveDrag(e) {
+    if (!drag.it) return;
+    e.preventDefault();
+    drag.x = e.clientX; drag.y = e.clientY;
+    drag.ghost.style.transform = `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px)`;
+    setOver(dropTargetAt(drag.x, drag.y));
+}
+
+function autoScroll() {
+    if (!drag.it) return;
+    const tb = $('toolbar').getBoundingClientRect();
+    const top = Math.max(0, tb.bottom) + 50;
+    const bottom = window.innerHeight - 140;
+    let v = 0;
+    if (drag.y < top) v = -Math.min(18, Math.ceil((top - drag.y) / 5));
+    else if (drag.y > bottom) v = Math.min(18, Math.ceil((drag.y - bottom) / 5));
+    if (v) { window.scrollBy(0, v); setOver(dropTargetAt(drag.x, drag.y)); }
+    drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function endDrag(e, cancelled) {
+    if (!drag.it) return;
+    cancelAnimationFrame(drag.raf);
+    const id = drag.it.id, target = drag.over;
+    drag.ghost.remove();
+    drag.src.classList.remove('drag-src');
+    setOver(null);
+    document.body.classList.remove('dragging');
+    drag.it = drag.ghost = drag.src = null;
+    drag.justDropped = Date.now();
+    if (drag.pending) {
+        state = drag.pending; drag.pending = null;
+        localStorage.setItem(KEY, JSON.stringify(state));
+    }
+    const cur = state.items.find((x) => x.id === id);
+    if (!cancelled && target && cur) {
+        const bagId = target.dataset.bag;
+        const sameBag = bagId ? cur.bagId === bagId : !hasBag(cur);
+        if (!sameBag) {
+            cur.bagId = bagId;
+            if (!bagId) { cur.packed = false; cur.given = false; }
+            save();
+            toast('Moved ' + cur.name + ' to ' + bagName(bagId));
+        }
+    }
+    renderAll();
+}
+
+</script>
+<script>
 // Wire up events and first render
 document.addEventListener('click', onClick);
 document.addEventListener('change', onChange);
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'quickName') { e.preventDefault(); onClick({ target: document.querySelector('[data-act="quickAdd"]') }); }
+});
+document.addEventListener('pointerdown', startDrag);
+document.addEventListener('pointermove', moveDrag, { passive: false });
+document.addEventListener('pointerup', (e) => endDrag(e, false));
+document.addEventListener('pointercancel', (e) => endDrag(e, true));
+document.addEventListener('touchmove', (e) => { if (drag.it) e.preventDefault(); }, { passive: false });
 $('itemForm').addEventListener('submit', saveItemDialog);
 
 $('q').addEventListener('input', (e) => { ui.q = e.target.value; renderAll(); });
@@ -509,9 +775,10 @@ $('importFile').addEventListener('change', (e) => {
     e.target.value = '';
 });
 
-// Hooks used by cloud.js (Firebase)
+// Hooks used by the Firebase module below
 window.getState = () => state;
 window.applyRemote = (s) => {
+    if (drag.it) { drag.pending = s; return; }
     state = s;
     localStorage.setItem(KEY, JSON.stringify(state));
     renderAll();
