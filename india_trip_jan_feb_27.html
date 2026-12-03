@@ -75,11 +75,11 @@ body {
 /* Sticky search toolbar */
 .toolbar { position: sticky; top: 0; z-index: 20; display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px;
     padding: 8px 0; background: var(--bg); }
-input[type=text], select {
+input[type=text], input[type=date], select {
     font: 16px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); background: var(--card);
     border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; min-height: 44px; outline: none; min-width: 0;
 }
-input[type=text]:focus, select:focus { border-color: var(--accent); }
+input[type=text]:focus, input[type=date]:focus, select:focus { border-color: var(--accent); }
 .toolbar select { max-width: 130px; }
 .btn { min-height: 44px; padding: 0 16px; border: none; border-radius: 10px; cursor: pointer;
     font: 600 15px -apple-system, BlinkMacSystemFont, sans-serif; background: var(--card2); color: var(--text); }
@@ -156,6 +156,54 @@ tr.done-row .si-name { color: var(--muted); }
 .todo { color: var(--muted); font-size: 18px; }
 .na { color: var(--line); }
 
+/* Links */
+.link-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; padding: 4px 0; min-height: 48px; }
+.link-main .item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.link-main .item-name { color: var(--accent); font-weight: 600; }
+.link-ico { font-size: 20px; flex-shrink: 0; }
+.link-note { margin-top: 0; }
+.item-meta .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn.edit { background: transparent; color: var(--muted); }
+
+/* Trip calendar */
+.file-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.file-chip { border: none; border-radius: 10px; background: var(--tag); color: var(--tagText); font: 600 13px -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 6px 10px; min-height: 34px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-add { background: transparent; color: var(--accent); border: 1px dashed var(--accent); }
+.fv-img { max-width: 100%; max-height: 55vh; object-fit: contain; display: block; margin: 12px auto 0; border-radius: 8px; }
+.fv-pdf { margin-top: 14px; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.cal-nav { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
+.cal-nav h3 { font-size: 17px; }
+.cal-nav .btn { min-width: 48px; font-size: 22px; padding: 0 12px; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-bottom: 12px; }
+.cal-h { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); padding: 2px 0; }
+.cal-d { min-height: 76px; background: var(--card); border-radius: 8px; padding: 2px; overflow: hidden; cursor: pointer;
+    border: 2px solid transparent; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal-d.blank { background: transparent; cursor: default; }
+.cal-d .dn { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 2px; }
+.cal-d.today .dn { color: #fff; background: var(--accent); border-radius: 9px; padding: 0 6px; align-self: flex-start; }
+.cal-d.sel { border-color: var(--accent); }
+.chip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 9.5px; line-height: 1.2; font-weight: 700;
+    border-radius: 4px; padding: 1px 3px; overflow: hidden; word-break: break-word; max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.legend .chip { display: inline-block; font-size: 13px; padding: 3px 10px; border-radius: 10px; -webkit-line-clamp: unset; }
+.trip-row .chip { display: inline-block; max-width: 38%; font-size: 13px; padding: 3px 8px; border-radius: 8px; flex-shrink: 0; -webkit-line-clamp: unset; }
+.chip.more { background: var(--card2); color: var(--muted); }
+.c0 { background: #dbe4ff; color: #2b3f9e; } .c1 { background: #ffe0e0; color: #a12b2b; }
+.c2 { background: #d9f5e1; color: #1f7a3a; } .c3 { background: #fff0cc; color: #8a5a00; }
+.c4 { background: #f0ddff; color: #7a2fa8; } .c5 { background: #d4f1f4; color: #17707d; }
+.c6 { background: #ffe3f1; color: #a1306b; } .c7 { background: #e8e8d0; color: #6b6b1f; }
+@media (prefers-color-scheme: dark) {
+    .c0 { background: #26305e; color: #c4d0ff; } .c1 { background: #4a2326; color: #ffc4c4; }
+    .c2 { background: #1b3a26; color: #a6e8b9; } .c3 { background: #473a14; color: #ffd98a; }
+    .c4 { background: #3a2650; color: #e2c4ff; } .c5 { background: #173f45; color: #a6e4ec; }
+    .c6 { background: #4a2339; color: #ffc4e0; } .c7 { background: #3b3b1c; color: #e0e0a0; }
+}
+.trip-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 0.5px solid var(--line); cursor: pointer; min-height: 56px; }
+.trip-main { flex: 1; min-width: 0; }
+.trip-when { font-size: 15px; }
+
 /* Forms, manage, dialog */
 .add-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .add-row input { flex: 1 1 160px; }
@@ -214,7 +262,9 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
     <button data-act="tab" data-id="bags" class="active"><span class="ti">🧳</span>Bags</button>
     <button data-act="tab" data-id="people"><span class="ti">🎁</span>People</button>
     <button data-act="tab" data-id="summary"><span class="ti">📋</span>Summary</button>
-    <button data-act="tab" data-id="docs"><span class="ti">🛂</span>Documents</button>
+    <button data-act="tab" data-id="trip"><span class="ti">📅</span>Trip</button>
+    <button data-act="tab" data-id="tasks"><span class="ti">📝</span>Tasks</button>
+    <button data-act="tab" data-id="docs"><span class="ti">🛂</span>Docs</button>
     <button data-act="tab" data-id="manage"><span class="ti">⚙️</span>Manage</button>
 </nav>
 
@@ -241,7 +291,98 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
     </form>
 </dialog>
 
+<dialog id="tripDialog">
+    <form id="tripForm">
+        <h3 id="tripTitle">Add stop</h3>
+        <label>Where will you be?
+            <input type="text" id="tPlace" list="placeList" placeholder="e.g. Bengaluru, Mumbai, Flight">
+            <datalist id="placeList"></datalist>
+        </label>
+        <label>From
+            <input type="date" id="tFrom">
+        </label>
+        <label>To (leave blank for a single day)
+            <input type="date" id="tTo">
+        </label>
+        <label>Note (optional)
+            <input type="text" id="tNote" placeholder="e.g. Stay at parents, wedding on 15th">
+        </label>
+        <div class="dlg-actions">
+            <button type="button" class="btn danger" id="tripDelete" data-act="tripDelete">Delete</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn" data-act="tripCancel">Cancel</button>
+            <button type="submit" class="btn primary">Save</button>
+        </div>
+    </form>
+</dialog>
+
 <input type="file" id="importFile" accept="application/json" hidden>
+<input type="file" id="attachFile" accept="image/*,application/pdf" hidden>
+
+<dialog id="taskDialog">
+    <form id="taskForm">
+        <h3>Edit task</h3>
+        <label>Task
+            <input type="text" id="tkText">
+        </label>
+        <div class="dlg-actions">
+            <button type="button" class="btn danger" data-act="taskDelete">Delete</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn" data-act="taskCancel">Cancel</button>
+            <button type="submit" class="btn primary">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="docDialog">
+    <form id="docForm">
+        <h3>Edit document</h3>
+        <label>Document name
+            <input type="text" id="dName">
+        </label>
+        <label>Where is it?
+            <input type="text" id="dWhere" list="whereList" placeholder="e.g. Carry-on, wallet, phone">
+            <datalist id="whereList"></datalist>
+        </label>
+        <div class="dlg-actions">
+            <span class="spacer"></span>
+            <button type="button" class="btn" data-act="docCancel">Cancel</button>
+            <button type="submit" class="btn primary">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="linkDialog">
+    <form id="linkForm">
+        <h3 id="linkTitleHead">Add link</h3>
+        <label>Name
+            <input type="text" id="lTitle" placeholder="e.g. Book train tickets">
+        </label>
+        <label>Web address
+            <input type="text" id="lUrl" inputmode="url" autocapitalize="none" autocorrect="off" placeholder="e.g. irctc.co.in">
+        </label>
+        <label>Note (optional)
+            <input type="text" id="lNote" placeholder="e.g. Login saved in password manager">
+        </label>
+        <div class="dlg-actions">
+            <button type="button" class="btn danger" id="linkDelete" data-act="linkDelete">Delete</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn" data-act="linkCancel">Cancel</button>
+            <button type="submit" class="btn primary">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="fileDialog">
+    <h3 id="fvTitle">File</h3>
+    <div id="fvBody"></div>
+    <div class="dlg-actions">
+        <button type="button" class="btn danger" data-act="fileDelete">Delete</button>
+        <span class="spacer"></span>
+        <a class="btn" id="fvDownload" download>Download</a>
+        <button type="button" class="btn primary" data-act="fileClose">Close</button>
+    </div>
+</dialog>
 
 <script>
 // Data model + persistence (browser localStorage)
@@ -281,8 +422,20 @@ function defaults() {
             { id: uid(), name: 'Cards, forex and some cash', where: 'Wallet', done: false },
             { id: uid(), name: 'Prescriptions and medicines', where: 'Carry-on', done: false },
             { id: uid(), name: 'Copies of all documents (digital + paper)', where: 'Email + suitcase', done: false }
-        ]
+        ],
+        trip: [],
+        tasks: [],
+        links: seedLinks()
     };
+}
+
+function seedLinks() {
+    return [
+        { id: uid(), title: 'Book train tickets (IRCTC)', url: 'https://www.irctc.co.in/', note: 'Indian Railways official booking' },
+        { id: uid(), title: 'Book flights (MakeMyTrip)', url: 'https://www.makemytrip.com/flights/', note: '' },
+        { id: uid(), title: 'IndiGo', url: 'https://www.goindigo.in/', note: 'Domestic flights' },
+        { id: uid(), title: 'Air India', url: 'https://www.airindia.com/', note: '' }
+    ];
 }
 
 let state = load();
@@ -290,7 +443,7 @@ let state = load();
 function load() {
     try {
         const s = JSON.parse(localStorage.getItem(KEY));
-        if (s && s.bags && s.people && s.items && s.docs) return s;
+        if (s && s.bags && s.people && s.items && s.docs) { s.trip = s.trip || []; s.tasks = s.tasks || []; if (!s.links) s.links = seedLinks(); return s; }
     } catch (e) { /* fall through to defaults */ }
     return defaults();
 }
@@ -413,12 +566,16 @@ function renderPeople() {
 }
 
 function renderDocs() {
+    const seg = `<div class="seg">
+        <button data-act="docsView" data-id="docs" class="${ui.docsView === 'links' ? '' : 'active'}">🛂 Documents</button>
+        <button data-act="docsView" data-id="links" class="${ui.docsView === 'links' ? 'active' : ''}">🔗 Links</button></div>`;
+    if (ui.docsView === 'links') return seg + renderLinks();
     const rows = state.docs.map((d) => `<li class="item ${d.done ? 'given' : ''}">
         <label class="chk"><input type="checkbox" data-act="doc" data-id="${d.id}" ${d.done ? 'checked' : ''}>Ready</label>
-        <div class="item-main"><div class="item-text"><div class="item-name">${esc(d.name)}</div>
-            <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div></div></div>
+        <div class="item-main" data-act="editDoc" data-id="${d.id}" title="Tap to edit name or location"><div class="item-text"><div class="item-name">${esc(d.name)}</div>
+            <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div>${fileRow(d)}</div><span class="chev">›</span></div>
         <button class="icon-btn del" data-act="delDoc" data-id="${d.id}" aria-label="Delete document">×</button></li>`).join('');
-    return `<div class="add-row"><input type="text" id="docName" placeholder="Document name">
+    return seg + `<div class="add-row"><input type="text" id="docName" placeholder="Document name">
         <input type="text" id="docWhere" placeholder="Where is it? (carry-on, wallet)">
         <button class="btn primary" data-act="addDoc">+ Add</button></div>
         ${section('docs', '🛂 Passport and important documents', state.docs.length, state.docs.filter((d) => d.done).length, rows)}`;
@@ -428,9 +585,11 @@ function renderAll() {
     renderSummary();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.id === ui.tab));
     $('toolbar').style.display = ['bags', 'people', 'summary'].includes(ui.tab) ? '' : 'none';
-    const views = { bags: renderBags, people: renderPeople, summary: renderOverview, docs: renderDocs, manage: renderManage };
+    const views = { bags: renderBags, people: renderPeople, summary: renderOverview, trip: renderTrip, tasks: renderTasks, docs: renderDocs, manage: renderManage };
     $('view').innerHTML = views[ui.tab]();
     if (ui.focusQuick && $('quickName')) $('quickName').focus();
+    if (ui.focusTask && $('taskText')) $('taskText').focus();
+    ui.focusTask = false;
     ui.focusQuick = false;
 }
 
@@ -486,6 +645,324 @@ function renderOverview() {
 
 </script>
 <script>
+// Trip tab: calendar of where you will be on each date
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ymd = (s) => { const [y, m, d] = s.split('-').map(Number); return [y, m - 1, d]; };
+const isoOf = (y, m, d) => y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+const fmtDay = (s) => MON[ymd(s)[1]].slice(0, 3) + ' ' + ymd(s)[2];
+const daysBetween = (a, b) => Math.round((Date.UTC(...ymd(b)) - Date.UTC(...ymd(a))) / 864e5);
+const todayIso = () => { const t = new Date(); return isoOf(t.getFullYear(), t.getMonth(), t.getDate()); };
+
+function tripSorted() {
+    return [...state.trip].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+}
+function placeColors() {
+    const map = {}; let n = 0;
+    tripSorted().forEach((s) => { const k = s.place.trim().toLowerCase(); if (!(k in map)) map[k] = n++ % 8; });
+    return map;
+}
+const segsOn = (day) => tripSorted().filter((s) => s.from <= day && day <= s.to);
+
+function tripMonth() {
+    if (ui.calMonth) return ui.calMonth;
+    const t = tripSorted();
+    return t.length ? t[0].from.slice(0, 7) : '2027-01';
+}
+function shiftMonth(n) {
+    const [y, m] = tripMonth().split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + n, 1));
+    ui.calMonth = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+}
+
+function tripRow(s, cls) {
+    const n = daysBetween(s.from, s.to);
+    const when = s.from === s.to ? fmtDay(s.from)
+        : fmtDay(s.from) + ' to ' + fmtDay(s.to) + ' · ' + n + ' night' + (n === 1 ? '' : 's');
+    return `<div class="trip-row" data-act="editTrip" data-id="${s.id}"><span class="chip ${cls}">${esc(s.place)}</span>
+        <div class="trip-main"><div class="trip-when">${when}</div>${s.note ? `<div class="si-sub">${esc(s.note)}</div>` : ''}</div>
+        <span class="chev">›</span></div>`;
+}
+
+function renderTrip() {
+    const [y, m] = tripMonth().split('-').map(Number);
+    const colors = placeColors(), sorted = tripSorted(), today = todayIso();
+    const cls = (s) => 'c' + colors[s.place.trim().toLowerCase()];
+    const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<div class="cal-h">${d}</div>`).join('');
+    for (let i = 0; i < first; i++) cells += '<div class="cal-d blank"></div>';
+    for (let d = 1; d <= days; d++) {
+        const day = isoOf(y, m - 1, d), on = segsOn(day);
+        const chips = on.slice(0, 2).map((s) => `<span class="chip ${cls(s)}">${esc(s.place)}</span>`).join('')
+            + (on.length > 2 ? `<span class="chip more">+${on.length - 2} more</span>` : '');
+        cells += `<div class="cal-d ${day === today ? 'today' : ''} ${day === ui.calDay ? 'sel' : ''}" data-act="calDay" data-id="${day}"><span class="dn">${d}</span>${chips}</div>`;
+    }
+    let count = 'Plan where you will be on each day. Tap + Add stop to begin.';
+    if (sorted.length) {
+        const start = sorted[0].from, end = sorted.reduce((a, s) => (s.to > a ? s.to : a), sorted[0].to);
+        const left = daysBetween(today, start);
+        count = left > 0 ? `✈️ Trip starts in ${left} day${left === 1 ? '' : 's'} (${fmtDay(start)} to ${fmtDay(end)})`
+            : (today <= end ? '🇮🇳 You are on your trip!' : 'Trip complete. Welcome back!');
+    }
+    let dayCard = '';
+    if (ui.calDay) {
+        const on = segsOn(ui.calDay);
+        dayCard = `<div class="sum-card"><h3>${fmtDay(ui.calDay)}</h3>`
+            + (on.length ? on.map((s) => tripRow(s, cls(s))).join('') : '<div class="empty">Nothing planned for this day.</div>')
+            + `<div class="pad"><button class="btn primary" data-act="addTrip" data-id="${ui.calDay}">+ Add stop starting ${fmtDay(ui.calDay)}</button></div></div>`;
+    }
+    const legend = Object.keys(colors).length
+        ? '<div class="legend">' + [...new Map(sorted.map((s) => [s.place.trim().toLowerCase(), s])).values()]
+            .map((s) => `<span class="chip ${cls(s)}">${esc(s.place)}</span>`).join('') + '</div>' : '';
+    return `<div class="hint">${count}</div>${legend}
+      <div class="cal-nav"><button class="btn" data-act="calPrev" aria-label="Previous month">‹</button>
+        <h3>${MON[m - 1]} ${y}</h3><button class="btn" data-act="calNext" aria-label="Next month">›</button></div>
+      <div class="cal">${cells}</div>${dayCard}
+      <div class="add-row"><button class="btn primary" data-act="addTrip" data-id="">+ Add stop</button></div>
+      <div class="sum-card"><h3>Itinerary</h3>${sorted.map((s) => tripRow(s, cls(s))).join('') || '<div class="empty">No stops yet.</div>'}</div>`;
+}
+
+function openTripDialog(id, day) {
+    ui.tripEditId = id || null;
+    const s = id ? state.trip.find((x) => x.id === id) : null;
+    if (id && !s) return;
+    $('tripTitle').textContent = s ? 'Edit stop' : 'Add stop';
+    $('tripDelete').style.display = s ? '' : 'none';
+    $('tPlace').value = s ? s.place : '';
+    $('tFrom').value = s ? s.from : (day || '');
+    $('tTo').value = s ? s.to : (day || '');
+    $('tNote').value = s ? s.note : '';
+    const places = [...new Set(state.trip.map((x) => x.place.trim()))];
+    $('placeList').innerHTML = places.map((p) => `<option value="${esc(p)}">`).join('');
+    $('tripDialog').showModal();
+}
+
+function saveTripDialog(e) {
+    e.preventDefault();
+    const place = $('tPlace').value.trim(), from = $('tFrom').value, to = $('tTo').value || from;
+    if (!place) { alert('Please enter a place.'); return; }
+    if (!from) { alert('Please pick a start date.'); return; }
+    if (to < from) { alert('The end date cannot be before the start date.'); return; }
+    const rec = { place, from, to, note: $('tNote').value.trim() };
+    if (ui.tripEditId) Object.assign(state.trip.find((x) => x.id === ui.tripEditId), rec);
+    else state.trip.push({ id: uid(), ...rec });
+    ui.calMonth = from.slice(0, 7); ui.calDay = from;
+    $('tripDialog').close();
+    save(); renderAll();
+}
+
+</script>
+<script>
+// Document attachments: each file is its own Firestore document (checklists/{uid}/files/{id})
+const MAX_B64 = 800000; // stays safely under Firestore's 1 MiB per-document limit
+
+function fileRow(d) {
+    const chips = (d.files || []).map((f) =>
+        `<button class="file-chip" data-act="openFile" data-id="${f.id}" title="${esc(f.name)}">📎 ${esc(f.name)}</button>`).join('');
+    return `<div class="file-row">${chips}<button class="file-chip file-add" data-act="attach" data-id="${d.id}">+ Attach file</button></div>`;
+}
+
+function readAsDataUrl(file) {
+    return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(new Error('Could not read that file.'));
+        r.readAsDataURL(file);
+    });
+}
+
+function loadImage(file) {
+    return new Promise((res, rej) => {
+        const u = URL.createObjectURL(file), im = new Image();
+        im.onload = () => { URL.revokeObjectURL(u); res(im); };
+        im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Could not read that image. Try a JPEG or PNG.')); };
+        im.src = u;
+    });
+}
+
+async function compressImage(file) {
+    const im = await loadImage(file);
+    let out = '';
+    for (const [maxDim, q] of [[1600, 0.8], [1400, 0.72], [1200, 0.65], [1000, 0.6], [800, 0.55]]) {
+        const k = Math.min(1, maxDim / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q);
+        if (out.length <= MAX_B64) break;
+    }
+    return out;
+}
+
+async function attachFile(docId, file) {
+    const d = state.docs.find((x) => x.id === docId);
+    if (!d) return;
+    try {
+        if (!window.cloud || !window.cloud.putFile) throw new Error('Sign in with Google first to attach files.');
+        toast('Preparing ' + file.name + '...');
+        let dataUrl, type = file.type;
+        if (file.type.startsWith('image/')) { dataUrl = await compressImage(file); type = 'image/jpeg'; }
+        else if (file.type === 'application/pdf') dataUrl = await readAsDataUrl(file);
+        else throw new Error('Only photos and PDF files are supported.');
+        if (dataUrl.length > MAX_B64) throw new Error('That file is too large (limit is about 600 KB after shrinking). For a PDF, try a smaller export or attach a photo of the page.');
+        const id = uid() + uid();
+        const rec = { name: file.name.slice(0, 80), type, size: dataUrl.length, data: dataUrl, docId, createdAt: Date.now() };
+        let late = false;
+        await Promise.race([window.cloud.putFile(id, rec), new Promise((res) => setTimeout(() => { late = true; res(); }, 20000))]);
+        d.files = d.files || [];
+        d.files.push({ id, name: rec.name, type, size: rec.size });
+        save(); renderAll();
+        toast(late ? 'Saved on this device. It will upload when you are back online.' : 'Attached ' + rec.name);
+    } catch (e) {
+        alert(e.code === 'permission-denied'
+            ? 'Permission denied by Firestore. Update your Firestore rules to allow the files collection, then try again.'
+            : (e.message || 'Could not attach the file.'));
+    }
+}
+
+function closeViewer() {
+    if (ui.viewUrl) URL.revokeObjectURL(ui.viewUrl);
+    ui.viewUrl = '';
+    $('fileDialog').close();
+}
+
+async function openAttachment(fileId) {
+    const d = state.docs.find((x) => (x.files || []).some((f) => f.id === fileId));
+    const meta = d && d.files.find((f) => f.id === fileId);
+    if (!meta) return;
+    if (!window.cloud || !window.cloud.getFile) { alert('Sign in with Google first to open attached files.'); return; }
+    try {
+        toast('Loading ' + meta.name + '...');
+        const rec = await window.cloud.getFile(fileId);
+        if (!rec) { alert('That file was not found in the cloud.'); return; }
+        const blob = await (await fetch(rec.data)).blob();
+        if (ui.viewUrl) URL.revokeObjectURL(ui.viewUrl);
+        ui.viewUrl = URL.createObjectURL(blob);
+        ui.viewFileId = fileId;
+        $('fvTitle').textContent = meta.name;
+        $('fvBody').innerHTML = meta.type === 'application/pdf'
+            ? `<a class="btn primary fv-pdf" href="${ui.viewUrl}" target="_blank" rel="noopener">Open PDF</a>`
+            : `<img class="fv-img" src="${ui.viewUrl}" alt="${esc(meta.name)}">`;
+        $('fvDownload').href = ui.viewUrl;
+        $('fvDownload').download = meta.name;
+        $('fileDialog').showModal();
+    } catch (e) {
+        alert('Could not load the file. Check your connection and try again.');
+    }
+}
+
+async function removeAttachment(fileId) {
+    const d = state.docs.find((x) => (x.files || []).some((f) => f.id === fileId));
+    if (!d || !confirm('Delete this file?')) return;
+    try {
+        if (window.cloud && window.cloud.delFile) await window.cloud.delFile(fileId);
+    } catch (e) { alert('Could not delete the cloud copy. Try again when you are online.'); return; }
+    d.files = d.files.filter((f) => f.id !== fileId);
+    save(); closeViewer(); renderAll();
+}
+
+</script>
+<script>
+// Links section (inside the Documents tab): quick links for bookings and useful sites
+function normUrl(u) {
+    u = (u || '').trim();
+    if (!u) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+    try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; }
+}
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+
+function renderLinks() {
+    const rows = state.links.map((l) => `<li class="item">
+        <a class="link-main" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">
+            <span class="link-ico">🔗</span>
+            <span class="item-text"><span class="item-name">${esc(l.title)}</span>
+                ${l.note ? `<span class="si-sub link-note">${esc(l.note)}</span>` : ''}
+                <span class="item-meta"><span class="tag">${esc(hostOf(l.url))}</span></span></span></a>
+        <button class="icon-btn edit" data-act="editLink" data-id="${l.id}" aria-label="Edit link">✎</button></li>`).join('');
+    return `<div class="add-row"><button class="btn primary" data-act="addLink">+ Add link</button></div>
+        ${section('links', '🔗 Useful links', state.links.length, 0, rows).replace(/<span class="pill[^>]*>[^<]*<\/span>/, '')}`;
+}
+
+function openLinkDialog(id) {
+    ui.linkEditId = id || null;
+    const l = id ? state.links.find((x) => x.id === id) : null;
+    if (id && !l) return;
+    $('linkTitleHead').textContent = l ? 'Edit link' : 'Add link';
+    $('linkDelete').style.display = l ? '' : 'none';
+    $('lTitle').value = l ? l.title : '';
+    $('lUrl').value = l ? l.url : '';
+    $('lNote').value = l ? l.note : '';
+    $('linkDialog').showModal();
+}
+
+function openDocDialog(id) {
+    const d = state.docs.find((x) => x.id === id);
+    if (!d) return;
+    ui.docEditId = id;
+    $('dName').value = d.name;
+    $('dWhere').value = d.where || '';
+    $('whereList').innerHTML = [...new Set(state.docs.map((x) => (x.where || '').trim()).filter(Boolean))]
+        .map((w) => `<option value="${esc(w)}">`).join('');
+    $('docDialog').showModal();
+}
+
+function saveDocDialog(e) {
+    e.preventDefault();
+    const name = $('dName').value.trim();
+    if (!name) { alert('Please enter a document name.'); return; }
+    Object.assign(state.docs.find((x) => x.id === ui.docEditId), { name, where: $('dWhere').value.trim() });
+    $('docDialog').close();
+    save(); renderAll();
+}
+
+function saveLinkDialog(e) {
+    e.preventDefault();
+    const title = $('lTitle').value.trim(), url = normUrl($('lUrl').value);
+    if (!title) { alert('Please enter a name for the link.'); return; }
+    if (!url) { alert('Please enter a valid web address, for example irctc.co.in'); return; }
+    const rec = { title, url, note: $('lNote').value.trim() };
+    if (ui.linkEditId) Object.assign(state.links.find((x) => x.id === ui.linkEditId), rec);
+    else state.links.push({ id: uid(), ...rec });
+    $('linkDialog').close();
+    save(); renderAll();
+}
+
+</script>
+<script>
+// Pending Tasks tab: a simple row-by-row to-do list
+function renderTasks() {
+    const rows = state.tasks.map((t) => `<li class="item ${t.done ? 'given' : ''}">
+        <label class="chk"><input type="checkbox" data-act="task" data-id="${t.id}" ${t.done ? 'checked' : ''}>Done</label>
+        <div class="item-main" data-act="editTask" data-id="${t.id}" title="Tap to edit"><div class="item-text"><div class="item-name">${esc(t.text)}</div></div><span class="chev">›</span></div></li>`).join('');
+    const doneN = state.tasks.filter((t) => t.done).length;
+    return `<div class="add-row"><input type="text" id="taskText" placeholder="Add a task, e.g. Renew passport" enterkeyhint="done">
+        <button class="btn primary" data-act="addTask">+ Add</button></div>
+        ${section('tasks', '📝 Pending tasks', state.tasks.length, doneN, rows || '<li class="empty">No tasks yet. Add your first one above.</li>')}
+        ${doneN ? `<div class="add-row"><button class="btn" data-act="clearTasks">Clear ${doneN} completed</button></div>` : ''}`;
+}
+
+function openTaskDialog(id) {
+    const t = state.tasks.find((x) => x.id === id);
+    if (!t) return;
+    ui.taskEditId = id;
+    $('tkText').value = t.text;
+    $('taskDialog').showModal();
+}
+
+function saveTaskDialog(e) {
+    e.preventDefault();
+    const text = $('tkText').value.trim();
+    if (!text) { alert('Please enter the task.'); return; }
+    state.tasks.find((x) => x.id === ui.taskEditId).text = text;
+    $('taskDialog').close();
+    save(); renderAll();
+}
+
+</script>
+<script>
 // Manage tab: rename bags and people, backup / restore / reset
 function renameRows(list, kind) {
     return list.map((x) => `<div class="rename-row">
@@ -494,7 +971,7 @@ function renameRows(list, kind) {
 }
 
 function renderManage() {
-    return `<div class="note">When you are signed in, every change syncs to the cloud. Export a backup before you travel, just in case.</div>
+    return `<div class="note">When you are signed in, every change syncs to the cloud. Export a backup before you travel, just in case. Export does not include attached document files, which stay in the cloud.</div>
     <div class="section"><div class="section-header"><h2>🧳 Bags (${state.bags.length})</h2></div><div class="pad">
         ${renameRows(state.bags, 'Bag')}
         <div class="add-row"><input type="text" id="newBag" placeholder="New bag name">
@@ -587,6 +1064,9 @@ function importData(file) {
         try {
             const s = JSON.parse(r.result);
             if (!(s.bags && s.people && s.items && s.docs)) throw new Error('bad file');
+            s.trip = s.trip || [];
+            s.links = s.links || [];
+            s.tasks = s.tasks || [];
             state = s; save(); renderAll();
         } catch (e) { alert('That file is not a valid checklist backup.'); }
     };
@@ -606,6 +1086,46 @@ const clickActs = {
     tab: (id) => { ui.tab = id; window.scrollTo(0, 0); return 'view'; },
     collapse: (id) => { ui.collapsed[id] = !ui.collapsed[id]; return 'view'; },
     sumBy: (id) => { ui.sumBy = id; return 'view'; },
+    docsView: (id) => { ui.docsView = id; return 'view'; },
+    addLink: () => { openLinkDialog(); return true; },
+    editDoc: (id) => { openDocDialog(id); return true; },
+    docCancel: () => { $('docDialog').close(); return true; },
+    addTask: () => {
+        const text = $('taskText').value.trim();
+        if (!text) { $('taskText').focus(); return true; }
+        state.tasks.push({ id: uid(), text, done: false });
+        ui.focusTask = true;
+    },
+    editTask: (id) => { openTaskDialog(id); return true; },
+    taskCancel: () => { $('taskDialog').close(); return true; },
+    taskDelete: () => {
+        if (!ui.taskEditId || !confirm('Delete this task?')) return true;
+        state.tasks = state.tasks.filter((x) => x.id !== ui.taskEditId);
+        $('taskDialog').close();
+    },
+    clearTasks: () => {
+        const n = state.tasks.filter((x) => x.done).length;
+        if (!n || !confirm('Remove ' + n + ' completed task' + (n === 1 ? '' : 's') + '?')) return true;
+        state.tasks = state.tasks.filter((x) => !x.done);
+    },
+    editLink: (id) => { openLinkDialog(id); return true; },
+    linkCancel: () => { $('linkDialog').close(); return true; },
+    linkDelete: () => {
+        if (!ui.linkEditId || !confirm('Delete this link?')) return true;
+        state.links = state.links.filter((l) => l.id !== ui.linkEditId);
+        $('linkDialog').close();
+    },
+    calPrev: () => { shiftMonth(-1); return 'view'; },
+    calNext: () => { shiftMonth(1); return 'view'; },
+    calDay: (id) => { ui.calDay = ui.calDay === id ? '' : id; return 'view'; },
+    addTrip: (id) => { openTripDialog(null, id || ui.calDay); return true; },
+    editTrip: (id) => { openTripDialog(id); return true; },
+    tripCancel: () => { $('tripDialog').close(); return true; },
+    tripDelete: () => {
+        if (!ui.tripEditId || !confirm('Delete this stop?')) return true;
+        state.trip = state.trip.filter((s) => s.id !== ui.tripEditId);
+        $('tripDialog').close();
+    },
     addItem: () => { openItemDialog(); return true; },
     quickAdd: () => {
         const name = $('quickName').value.trim();
@@ -626,7 +1146,19 @@ const clickActs = {
         if (!name) return true;
         state.docs.push({ id: uid(), name, where: $('docWhere').value.trim(), done: false });
     },
-    delDoc: (id) => { if (!confirm('Delete this document?')) return true; state.docs = state.docs.filter((d) => d.id !== id); },
+    delDoc: (id) => {
+        const d = state.docs.find((x) => x.id === id);
+        if (!d || !confirm('Delete this document' + ((d.files || []).length ? ' and its attached files' : '') + '?')) return true;
+        (d.files || []).forEach((f) => { if (window.cloud && window.cloud.delFile) window.cloud.delFile(f.id).catch(() => {}); });
+        state.docs = state.docs.filter((x) => x.id !== id);
+    },
+    attach: (id) => {
+        if (!window.cloud || !window.cloud.putFile) { alert('Sign in with Google first (bar at the top) to attach files.'); return true; }
+        ui.attachDocId = id; $('attachFile').click(); return true;
+    },
+    openFile: (id) => { openAttachment(id); return true; },
+    fileClose: () => { closeViewer(); return true; },
+    fileDelete: () => { removeAttachment(ui.viewFileId); return true; },
     addBag: () => addNamed('newBag', 'bags'),
     addPerson: () => addNamed('newPerson', 'people'),
     delBag: removeBag,
@@ -655,6 +1187,7 @@ function onChange(e) {
         pack: () => togglePack(it, t.checked),
         give: () => toggleGive(it, t.checked),
         doc: () => { state.docs.find((d) => d.id === id).done = t.checked; },
+        task: () => { state.tasks.find((x) => x.id === id).done = t.checked; },
         moveBag: () => {
             if (!t.value || !it) return;
             it.bagId = t.value;
@@ -760,6 +1293,7 @@ document.addEventListener('click', onClick);
 document.addEventListener('change', onChange);
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'quickName') { e.preventDefault(); onClick({ target: document.querySelector('[data-act="quickAdd"]') }); }
+    if (e.key === 'Enter' && e.target.id === 'taskText') { e.preventDefault(); onClick({ target: document.querySelector('[data-act="addTask"]') }); }
 });
 document.addEventListener('pointerdown', startDrag);
 document.addEventListener('pointermove', moveDrag, { passive: false });
@@ -767,6 +1301,15 @@ document.addEventListener('pointerup', (e) => endDrag(e, false));
 document.addEventListener('pointercancel', (e) => endDrag(e, true));
 document.addEventListener('touchmove', (e) => { if (drag.it) e.preventDefault(); }, { passive: false });
 $('itemForm').addEventListener('submit', saveItemDialog);
+$('tripForm').addEventListener('submit', saveTripDialog);
+$('linkForm').addEventListener('submit', saveLinkDialog);
+$('docForm').addEventListener('submit', saveDocDialog);
+$('taskForm').addEventListener('submit', saveTaskDialog);
+$('attachFile').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (f) attachFile(ui.attachDocId, f);
+});
 
 $('q').addEventListener('input', (e) => { ui.q = e.target.value; renderAll(); });
 $('filter').addEventListener('change', (e) => { ui.filter = e.target.value; renderAll(); });
@@ -778,6 +1321,9 @@ $('importFile').addEventListener('change', (e) => {
 // Hooks used by the Firebase module below
 window.getState = () => state;
 window.applyRemote = (s) => {
+    s.trip = s.trip || (state && state.trip) || [];
+    s.links = s.links || (state && state.links) || [];
+    s.tasks = s.tasks || (state && state.tasks) || [];
     if (drag.it) { drag.pending = s; return; }
     state = s;
     localStorage.setItem(KEY, JSON.stringify(state));
@@ -805,7 +1351,7 @@ window.FIREBASE_CONFIG = {
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
     from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, doc, setDoc, onSnapshot }
+import { initializeFirestore, persistentLocalCache, doc, setDoc, getDoc, deleteDoc, onSnapshot }
     from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const cfg = window.FIREBASE_CONFIG;
@@ -850,7 +1396,13 @@ function start() {
         ref = null; window.cloud = null; signedIn = !!user;
         if (!user) { setBar('☁️ Not signed in. Saving on this device only.', 'Sign in with Google', true); return; }
         ref = doc(db, 'checklists', user.uid);
-        window.cloud = { push };
+        const fdoc = (id) => doc(db, 'checklists', user.uid, 'files', id);
+        window.cloud = {
+            push,
+            putFile: (id, rec) => setDoc(fdoc(id), rec),
+            getFile: async (id) => { const s = await getDoc(fdoc(id)); return s.exists() ? s.data() : null; },
+            delFile: (id) => deleteDoc(fdoc(id))
+        };
         setBar('☁️ Synced as ' + esc(user.email), 'Sign out');
         unsub = onSnapshot(ref, (snap) => {
             if (snap.metadata.hasPendingWrites) return;
