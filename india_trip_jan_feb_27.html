@@ -113,6 +113,10 @@ input[type=text]:focus, input[type=date]:focus, select:focus { border-color: var
 .chk input { width: 24px; height: 24px; cursor: pointer; accent-color: var(--accent); }
 .chk.gift input { accent-color: var(--gift); }
 .chk input:disabled { cursor: not-allowed; opacity: 0.3; }
+.soft-off { opacity: 0.4; }
+.gm-chk { width: 24px; height: 24px; accent-color: var(--accent); cursor: pointer; }
+.gm-chk.gift { accent-color: var(--gift); }
+table.sum td[data-act] { cursor: pointer; }
 .move-sel { margin-top: 6px; min-height: 36px; font-size: 14px; max-width: 100%; border-color: var(--accent); color: var(--accent); }
 .section[data-bag=""] { border: 2px dashed var(--accent); }
 .section[data-bag=""] .section-header { background: var(--tag); }
@@ -156,7 +160,19 @@ tr.done-row .si-name { color: var(--muted); }
 .todo { color: var(--muted); font-size: 18px; }
 .na { color: var(--line); }
 
+/* Tasks categories */
+.hdr-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.cat-bar { margin: 0 14px 8px; }
+.cat-sel { flex: 0 0 150px; max-width: 46%; }
+.section[data-cat] .section-header { padding-bottom: 6px; }
+
 /* Links */
+.tag.qty { background: var(--accent); color: #fff; font-weight: 700; }
+.qty-sel { flex: 0 0 88px; }
+.split-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+table.sum td.qn { font-weight: 700; }
+table.sum tr.tot td { font-weight: 700; border-top: 2px solid var(--line); background: var(--card2); }
+.recon { background: var(--okBg); color: var(--okText); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 500; margin-bottom: 12px; }
 .link-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; padding: 4px 0; min-height: 48px; }
 .link-main .item-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .link-main .item-name { color: var(--accent); font-weight: 600; }
@@ -276,17 +292,45 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
         <label>Item name
             <input type="text" id="fName" placeholder="e.g. Silk saree, Dry fruits box">
         </label>
+        <label>Quantity (packets, pieces)
+            <select id="fQty"></select>
+        </label>
         <label>Which bag is it in?
             <select id="fBag"></select>
         </label>
         <label>Gift for (leave blank if not a gift)
             <select id="fPerson"></select>
         </label>
+        <div class="split-row" id="splitRow">
+            <button type="button" class="btn" data-act="splitItem">✂️ Split quantity…</button>
+            <span class="si-sub">Send some of these to a different suitcase or person</span>
+        </div>
         <div class="dlg-actions">
             <button type="button" class="btn danger" id="dlgDelete" data-act="dlgDelete">Delete</button>
             <span class="spacer"></span>
             <button type="button" class="btn" data-act="dlgCancel">Cancel</button>
             <button type="submit" class="btn primary">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="splitDialog">
+    <form id="splitForm">
+        <h3 id="splitHead">Split item</h3>
+        <div class="si-sub" id="splitInfo"></div>
+        <label>How many to move?
+            <select id="sCount"></select>
+        </label>
+        <label>Move them to which bag?
+            <select id="sBag"></select>
+        </label>
+        <label>Gift for (leave blank if not a gift)
+            <select id="sPerson"></select>
+        </label>
+        <div class="dlg-actions">
+            <span class="spacer"></span>
+            <button type="button" class="btn" data-act="splitCancel">Cancel</button>
+            <button type="submit" class="btn primary">Split</button>
         </div>
     </form>
 </dialog>
@@ -325,10 +369,29 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
         <label>Task
             <input type="text" id="tkText">
         </label>
+        <label>Category
+            <select id="tkCat"></select>
+        </label>
         <div class="dlg-actions">
             <button type="button" class="btn danger" data-act="taskDelete">Delete</button>
             <span class="spacer"></span>
             <button type="button" class="btn" data-act="taskCancel">Cancel</button>
+            <button type="submit" class="btn primary">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="catDialog">
+    <form id="catForm">
+        <h3>Edit category</h3>
+        <label>Category name
+            <input type="text" id="cName">
+        </label>
+        <div class="si-sub" id="catInfo"></div>
+        <div class="dlg-actions">
+            <button type="button" class="btn danger" data-act="catDelete">Delete</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn" data-act="catCancel">Cancel</button>
             <button type="submit" class="btn primary">Save</button>
         </div>
     </form>
@@ -343,6 +406,10 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
         <label>Where is it?
             <input type="text" id="dWhere" list="whereList" placeholder="e.g. Carry-on, wallet, phone">
             <datalist id="whereList"></datalist>
+        </label>
+        <label>Category
+            <input type="text" id="dCat" list="catList" placeholder="e.g. Tickets &amp; bookings">
+            <datalist id="catList"></datalist>
         </label>
         <div class="dlg-actions">
             <span class="spacer"></span>
@@ -425,6 +492,7 @@ function defaults() {
         ],
         trip: [],
         tasks: [],
+        taskCats: [{ id: 'tc-general', name: 'General', tasks: [] }],
         links: seedLinks()
     };
 }
@@ -438,12 +506,23 @@ function seedLinks() {
     ];
 }
 
+// Tasks used to be one flat list (state.tasks). They are now grouped in categories (state.taskCats).
+// The first time we see old data, every existing task moves into a "General" category.
+// The old flat list is left untouched as a safety copy and is never deleted.
+function ensureTaskCats(s) {
+    if (!Array.isArray(s.taskCats)) {
+        s.taskCats = [{ id: 'tc-general', name: 'General',
+            tasks: (s.tasks || []).map((t) => ({ id: t.id, text: t.text, done: !!t.done })) }];
+    }
+    return s;
+}
+
 let state = load();
 
 function load() {
     try {
         const s = JSON.parse(localStorage.getItem(KEY));
-        if (s && s.bags && s.people && s.items && s.docs) { s.trip = s.trip || []; s.tasks = s.tasks || []; if (!s.links) s.links = seedLinks(); return s; }
+        if (s && s.bags && s.people && s.items && s.docs) { s.trip = s.trip || []; s.tasks = s.tasks || []; ensureTaskCats(s); if (!s.links) s.links = seedLinks(); return s; }
     } catch (e) { /* fall through to defaults */ }
     return defaults();
 }
@@ -456,14 +535,19 @@ function save() {
 function bagName(id) { const b = state.bags.find((x) => x.id === id); return b ? b.name : 'Not in a suitcase yet'; }
 function personName(id) { const p = state.people.find((x) => x.id === id); return p ? p.name : ''; }
 
+const qtyOf = (i) => Math.max(1, Number(i.qty) || 1);
+const sumQ = (list) => list.reduce((n, i) => n + qtyOf(i), 0);
+const qtyOptions = (sel, prefix) => Array.from({ length: 10 }, (_, i) =>
+    `<option value="${i + 1}" ${i + 1 === sel ? 'selected' : ''}>${prefix || ''}${i + 1}</option>`).join('');
+
 function stats() {
     const items = state.items;
     const gifts = items.filter((i) => i.personId);
     return {
-        total: items.length,
-        packed: items.filter((i) => i.packed).length,
-        giftTotal: gifts.length,
-        given: gifts.filter((i) => i.given).length,
+        total: sumQ(items),
+        packed: sumQ(items.filter((i) => i.packed)),
+        giftTotal: sumQ(gifts),
+        given: sumQ(gifts.filter((i) => i.given)),
         docTotal: state.docs.length,
         docDone: state.docs.filter((d) => d.done).length
     };
@@ -502,8 +586,9 @@ function itemRow(it, showBag, showPerson, handle) {
     const giveTitle = !gift ? 'Assign a recipient (tap the item) to enable Given'
         : (it.packed ? 'Tick once you have handed this gift over in India' : 'Pack this item first');
     const giveBox = `<label class="chk gift" title="${giveTitle}">
-             <input type="checkbox" data-act="give" data-id="${it.id}" ${it.given ? 'checked' : ''} ${(gift && it.packed) ? '' : 'disabled'}>Given</label>`;
+             <input type="checkbox" class="${(gift && it.packed) ? '' : 'soft-off'}" data-act="give" data-id="${it.id}" ${it.given ? 'checked' : ''}>Given</label>`;
     const tags =
+        (qtyOf(it) > 1 ? `<span class="tag qty">×${qtyOf(it)}</span>` : '') +
         (showBag ? `<span class="tag">🧳 ${esc(bagName(it.bagId))}</span>` : '') +
         (showPerson && gift ? `<span class="tag person">🎁 for ${esc(personName(it.personId))}</span>` : '');
     const mover = (handle && !inBag && state.bags.length)
@@ -512,7 +597,7 @@ function itemRow(it, showBag, showPerson, handle) {
     return `<li class="item ${it.packed ? 'packed' : ''} ${it.given ? 'given' : ''}" data-id="${it.id}">
         ${handle ? '<span class="drag-handle" title="Drag to another suitcase" aria-label="Drag to another suitcase">⋮⋮</span>' : ''}
         <label class="chk" title="${inBag ? 'Tick once this is packed in its bag' : 'Put it in a suitcase first'}">
-            <input type="checkbox" data-act="pack" data-id="${it.id}" ${it.packed ? 'checked' : ''} ${inBag ? '' : 'disabled'}>Packed</label>
+            <input type="checkbox" class="${inBag ? '' : 'soft-off'}" data-act="pack" data-id="${it.id}" ${it.packed ? 'checked' : ''}>Packed</label>
         ${giveBox}
         <div class="item-main" data-act="edit" data-id="${it.id}" title="Tap to edit">
             <div class="item-text"><div class="item-name">${esc(it.name)}</div><div class="item-meta">${tags}</div>${mover}</div>
@@ -543,13 +628,14 @@ function renderBags() {
         ? '<div class="hint">Showing only suitcases with matching items.</div>'
         : '<div class="hint">Bought something but not sure where it goes? Add it to <b>Not in a suitcase yet</b>, then drag ⋮⋮ or use Move to suitcase. Tap an item to edit it.</div>'
           + `<div class="add-row"><input type="text" id="quickName" placeholder="Quick add an item you bought" enterkeyhint="done">
+            <select id="quickQty" class="qty-sel" aria-label="Quantity">${qtyOptions(1, 'Qty ')}</select>
             <button class="btn primary" data-act="quickAdd">+ Add</button></div>`;
     const out = bagGroups().map((g) => {
         const shown = g.items.filter(matches).sort(byName);
         if (searching && !shown.length) return '';
         const rows = shown.map((i) => itemRow(i, false, true, true)).join('')
             || (g.pool && !g.items.length ? '<li class="empty">Nothing waiting. Items you have bought but not yet placed in a suitcase show up here.</li>' : '');
-        return section('bag' + g.id, (g.pool ? '📥 ' : '🧳 ') + g.name, g.items.length, g.items.filter((i) => i.packed).length,
+        return section('bag' + g.id, (g.pool ? '📥 ' : '🧳 ') + g.name, sumQ(g.items), sumQ(g.items.filter((i) => i.packed)),
             rows, `data-bag="${esc(g.id)}"`);
     }).join('');
     return hint + (out || '<div class="empty">No items match your search.</div>');
@@ -559,10 +645,27 @@ function renderPeople() {
     return state.people.map((p) => {
         const all = state.items.filter((i) => i.personId === p.id);
         const shown = all.filter(matches).sort(byName);
-        const given = all.filter((i) => i.given).length;
-        return section('person' + p.id, '🎁 ' + p.name, all.length, given,
+        const given = sumQ(all.filter((i) => i.given));
+        return section('person' + p.id, '🎁 ' + p.name, sumQ(all), given,
             shown.map((i) => itemRow(i, true, false, false)).join('') || (all.length ? '' : '<li class="empty">No gifts assigned yet.</li>'));
     }).join('');
+}
+
+const DOC_ORDER = ['Tickets & bookings', 'Identity & immigration', 'Medical contacts', 'Photos of packed items'];
+const docCatName = (d) => (d.category || '').trim() || 'Uncategorized';
+
+function docCategories() {
+    const names = [...new Set(state.docs.map(docCatName))];
+    const rank = (n) => (n === 'Uncategorized' ? 999 : (DOC_ORDER.indexOf(n) === -1 ? 500 : DOC_ORDER.indexOf(n)));
+    return names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+function docRow(d) {
+    return `<li class="item ${d.done ? 'given' : ''}">
+        <label class="chk"><input type="checkbox" data-act="doc" data-id="${d.id}" ${d.done ? 'checked' : ''}>Ready</label>
+        <div class="item-main" data-act="editDoc" data-id="${d.id}" title="Tap to edit name, location or category"><div class="item-text"><div class="item-name">${esc(d.name)}</div>
+            <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div>${fileRow(d)}</div><span class="chev">›</span></div>
+        <button class="icon-btn del" data-act="delDoc" data-id="${d.id}" aria-label="Delete document">×</button></li>`;
 }
 
 function renderDocs() {
@@ -570,15 +673,18 @@ function renderDocs() {
         <button data-act="docsView" data-id="docs" class="${ui.docsView === 'links' ? '' : 'active'}">🛂 Documents</button>
         <button data-act="docsView" data-id="links" class="${ui.docsView === 'links' ? 'active' : ''}">🔗 Links</button></div>`;
     if (ui.docsView === 'links') return seg + renderLinks();
-    const rows = state.docs.map((d) => `<li class="item ${d.done ? 'given' : ''}">
-        <label class="chk"><input type="checkbox" data-act="doc" data-id="${d.id}" ${d.done ? 'checked' : ''}>Ready</label>
-        <div class="item-main" data-act="editDoc" data-id="${d.id}" title="Tap to edit name or location"><div class="item-text"><div class="item-name">${esc(d.name)}</div>
-            <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div>${fileRow(d)}</div><span class="chev">›</span></div>
-        <button class="icon-btn del" data-act="delDoc" data-id="${d.id}" aria-label="Delete document">×</button></li>`).join('');
+    const cats = docCategories();
+    const groups = cats.map((name) => {
+        const list = state.docs.filter((d) => docCatName(d) === name);
+        return section('doccat' + name, '📂 ' + name, list.length, list.filter((d) => d.done).length, list.map(docRow).join(''));
+    }).join('');
+    const catOpts = cats.filter((c) => c !== 'Uncategorized').map((c) => `<option value="${esc(c)}">`).join('');
     return seg + `<div class="add-row"><input type="text" id="docName" placeholder="Document name">
         <input type="text" id="docWhere" placeholder="Where is it? (carry-on, wallet)">
+        <input type="text" id="docCat" list="docCatList" placeholder="Category (optional)">
+        <datalist id="docCatList">${catOpts}</datalist>
         <button class="btn primary" data-act="addDoc">+ Add</button></div>
-        ${section('docs', '🛂 Passport and important documents', state.docs.length, state.docs.filter((d) => d.done).length, rows)}`;
+        ${groups || '<div class="empty">No documents yet.</div>'}`;
 }
 
 function renderAll() {
@@ -601,46 +707,92 @@ const tick = (on, enabled) => on ? '✅' : (enabled ? '<span class="todo">○</s
 function sumRows(list, sub) {
     return list.sort(byName).map((i) => {
         const done = i.personId ? i.given : i.packed;
-        const s = sub(i);
-        return `<tr class="${done ? 'done-row' : ''}" data-act="edit" data-id="${i.id}">
-            <td><div class="si-name">${esc(i.name)}</div>${s ? `<div class="si-sub">${s}</div>` : ''}</td>
-            <td class="num">${tick(i.packed, true)}</td><td class="num">${tick(i.given, !!i.personId)}</td></tr>`;
+        const s = sub(i), gift = !!i.personId;
+        const pk = `<input class="gm-chk${hasBag(i) ? '' : ' soft-off'}" type="checkbox" data-act="pack" data-id="${i.id}" ${i.packed ? 'checked' : ''} aria-label="Packed">`;
+        const gv = gift
+            ? `<input class="gm-chk gift${i.packed ? '' : ' soft-off'}" type="checkbox" data-act="give" data-id="${i.id}" ${i.given ? 'checked' : ''} aria-label="Given">`
+            : '<span class="na">–</span>';
+        return `<tr class="${done ? 'done-row' : ''}">
+            <td data-act="edit" data-id="${i.id}" title="Tap to edit"><div class="si-name">${esc(i.name)}</div>${s ? `<div class="si-sub">${s}</div>` : ''}</td>
+            <td class="num qn">${qtyOf(i)}</td>
+            <td class="num">${pk}</td><td class="num">${gv}</td></tr>`;
     }).join('');
 }
 
 function overviewGroups(byBag) {
-    if (byBag) return bagGroups().filter((g) => !g.pool || g.items.length).map((g) => ({ name: (g.pool ? '📥 ' : '🧳 ') + g.name, items: g.items }));
+    if (byBag) return bagGroups().filter((g) => !g.pool || g.items.length).map((g) => ({ name: (g.pool ? '📥 ' : '🧳 ') + g.name, items: g.items, pool: g.pool }));
     const known = (i) => !!state.people.find((p) => p.id === i.personId);
     return state.people.map((p) => ({ name: '🎁 ' + p.name, items: state.items.filter((i) => i.personId === p.id) }))
         .concat([{ name: '🎒 Not gifts', items: state.items.filter((i) => !known(i)), noGift: true }]);
 }
 
+function itemGroups() {
+    const map = new Map();
+    state.items.forEach((i) => {
+        const k = i.name.trim().toLowerCase();
+        if (!map.has(k)) map.set(k, { name: i.name.trim(), items: [] });
+        map.get(k).items.push(i);
+    });
+    return [...map.values()].sort(byName);
+}
+
+const whereLabel = (i) => '🧳 ' + esc(bagName(i.bagId)) + (i.personId ? ' · 🎁 for ' + esc(personName(i.personId)) : '');
+const DETAIL_HEAD = '<thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Packed</th><th class="num">Given</th></tr></thead>';
+
 function renderOverview() {
-    const byBag = ui.sumBy === 'bag';
-    const groups = overviewGroups(byBag);
-    const glance = groups.filter((g) => byBag || g.items.length || !g.noGift).map((g) => {
-        const gifts = g.items.filter((i) => i.personId);
-        const last = g.noGift ? '–' : (byBag ? gifts.length : gifts.filter((i) => i.given).length);
-        return `<tr><td>${esc(g.name)}</td><td class="num">${g.items.length}</td>
-            <td class="num">${g.items.filter((i) => i.packed).length}</td><td class="num">${last}</td></tr>`;
-    }).join('');
-    const detail = groups.map((g) => {
-        const shown = g.items.filter(matches);
-        if (!shown.length) return '';
-        const sub = byBag
-            ? (i) => (i.personId ? '🎁 for ' + esc(personName(i.personId)) : '')
-            : (i) => '🧳 ' + esc(bagName(i.bagId));
-        return `<tr class="grp"><td colspan="3">${esc(g.name)}<span class="grp-count">${shown.length}</span></td></tr>` + sumRows(shown, sub);
-    }).join('');
+    const view = ui.sumBy === 'person' ? 'person' : (ui.sumBy === 'item' ? 'item' : 'bag');
+    const total = sumQ(state.items);
+    let glance = '', detail = '', recon = '';
+    if (view === 'item') {
+        const groups = itemGroups();
+        detail = groups.map((g) => {
+            const shown = g.items.filter(matches);
+            if (!shown.length) return '';
+            const parts = g.items.map(qtyOf);
+            const split = parts.length > 1 ? ' = ' + parts.join(' + ') : '';
+            return `<tr class="grp"><td colspan="4">${esc(g.name)}<span class="grp-count">total ${sumQ(g.items)}${split}</span></td></tr>`
+                + sumRows(shown, whereLabel);
+        }).join('');
+        recon = `${total} units in total across ${groups.length} different item${groups.length === 1 ? '' : 's'}. Each item's total equals the sum of its parts.`;
+    } else {
+        const byBag = view === 'bag';
+        const groups = overviewGroups(byBag);
+        const rowsOf = groups.filter((g) => byBag || g.items.length || !g.noGift);
+        const val = (g) => {
+            const gifts = g.items.filter((i) => i.personId);
+            return { u: sumQ(g.items), p: sumQ(g.items.filter((i) => i.packed)), l: g.noGift ? null : (byBag ? sumQ(gifts) : sumQ(gifts.filter((i) => i.given))) };
+        };
+        glance = rowsOf.map((g) => { const v = val(g); return `<tr><td>${esc(g.name)}</td><td class="num qn">${v.u}</td><td class="num">${v.p}</td><td class="num">${v.l === null ? '–' : v.l}</td></tr>`; }).join('');
+        const sums = rowsOf.reduce((a, g) => { const v = val(g); return { u: a.u + v.u, p: a.p + v.p, l: a.l + (v.l || 0) }; }, { u: 0, p: 0, l: 0 });
+        glance += `<tr class="tot"><td>Total</td><td class="num qn">${sums.u}</td><td class="num">${sums.p}</td><td class="num">${sums.l}</td></tr>`;
+        const ok = sums.u === total;
+        if (byBag) {
+            const pool = sumQ(state.items.filter((i) => !hasBag(i)));
+            recon = `${total} units in total = ${total - pool} in suitcases + ${pool} not in a suitcase yet.`;
+        } else {
+            const gifts = sumQ(state.items.filter((i) => i.personId));
+            recon = `${total} units in total = ${gifts} gifts for people + ${total - gifts} other items.`;
+        }
+        if (!ok) recon = 'Counts do not add up (' + sums.u + ' vs ' + total + '). Please re-check your items.';
+        recon = (ok ? '✅ ' : '❌ ') + recon;
+        detail = groups.map((g) => {
+            const shown = g.items.filter(matches);
+            if (!shown.length) return '';
+            const sub = byBag ? (i) => (i.personId ? '🎁 for ' + esc(personName(i.personId)) : '') : (i) => '🧳 ' + esc(bagName(i.bagId));
+            return `<tr class="grp"><td colspan="4">${esc(g.name)}<span class="grp-count">${sumQ(shown)} unit${sumQ(shown) === 1 ? '' : 's'}</span></td></tr>` + sumRows(shown, sub);
+        }).join('');
+    }
+    if (view === 'item') recon = '✅ ' + recon;
     return `<div class="seg">
-        <button data-act="sumBy" data-id="bag" class="${byBag ? 'active' : ''}">By suitcase</button>
-        <button data-act="sumBy" data-id="person" class="${byBag ? '' : 'active'}">By person</button></div>
-      <div class="sum-card"><h3>At a glance</h3><table class="sum">
-        <thead><tr><th>${byBag ? 'Suitcase' : 'Person'}</th><th class="num">Items</th><th class="num">Packed</th><th class="num">${byBag ? 'Gifts' : 'Given'}</th></tr></thead>
-        <tbody>${glance}</tbody></table></div>
-      <div class="sum-card"><h3>Where is everything</h3><table class="sum">
-        <thead><tr><th>Item</th><th class="num">Packed</th><th class="num">Given</th></tr></thead>
-        <tbody>${detail || '<tr><td colspan="3" class="empty">No items match.</td></tr>'}</tbody></table></div>`;
+        <button data-act="sumBy" data-id="bag" class="${view === 'bag' ? 'active' : ''}">Suitcase</button>
+        <button data-act="sumBy" data-id="person" class="${view === 'person' ? 'active' : ''}">Person</button>
+        <button data-act="sumBy" data-id="item" class="${view === 'item' ? 'active' : ''}">Item</button></div>
+      <div class="recon">${recon}</div>
+      ${glance ? `<div class="sum-card"><h3>At a glance (units)</h3><table class="sum">
+        <thead><tr><th>${view === 'bag' ? 'Suitcase' : 'Person'}</th><th class="num">Units</th><th class="num">Packed</th><th class="num">${view === 'bag' ? 'Gifts' : 'Given'}</th></tr></thead>
+        <tbody>${glance}</tbody></table></div>` : ''}
+      <div class="sum-card"><h3>Where is everything</h3><table class="sum">${DETAIL_HEAD}
+        <tbody>${detail || '<tr><td colspan="4" class="empty">No items match.</td></tr>'}</tbody></table></div>`;
 }
 
 </script>
@@ -754,7 +906,7 @@ function saveTripDialog(e) {
 </script>
 <script>
 // Document attachments: each file is its own Firestore document (checklists/{uid}/files/{id})
-const MAX_B64 = 800000; // stays safely under Firestore's 1 MiB per-document limit
+const MAX_B64 = 950000; // stays under Firestore's 1 MiB per-document limit (about 700 KB of file)
 
 function fileRow(d) {
     const chips = (d.files || []).map((f) =>
@@ -806,7 +958,7 @@ async function attachFile(docId, file) {
         if (file.type.startsWith('image/')) { dataUrl = await compressImage(file); type = 'image/jpeg'; }
         else if (file.type === 'application/pdf') dataUrl = await readAsDataUrl(file);
         else throw new Error('Only photos and PDF files are supported.');
-        if (dataUrl.length > MAX_B64) throw new Error('That file is too large (limit is about 600 KB after shrinking). For a PDF, try a smaller export or attach a photo of the page.');
+        if (dataUrl.length > MAX_B64) throw new Error('That file is too large (limit is about 700 KB after shrinking). For a PDF, try a smaller export or attach a photo of the page.');
         const id = uid() + uid();
         const rec = { name: file.name.slice(0, 80), type, size: dataUrl.length, data: dataUrl, docId, createdAt: Date.now() };
         let late = false;
@@ -904,6 +1056,8 @@ function openDocDialog(id) {
     ui.docEditId = id;
     $('dName').value = d.name;
     $('dWhere').value = d.where || '';
+    $('dCat').value = d.category || '';
+    $('catList').innerHTML = docCategories().filter((c) => c !== 'Uncategorized').map((c) => `<option value="${esc(c)}">`).join('');
     $('whereList').innerHTML = [...new Set(state.docs.map((x) => (x.where || '').trim()).filter(Boolean))]
         .map((w) => `<option value="${esc(w)}">`).join('');
     $('docDialog').showModal();
@@ -913,7 +1067,7 @@ function saveDocDialog(e) {
     e.preventDefault();
     const name = $('dName').value.trim();
     if (!name) { alert('Please enter a document name.'); return; }
-    Object.assign(state.docs.find((x) => x.id === ui.docEditId), { name, where: $('dWhere').value.trim() });
+    Object.assign(state.docs.find((x) => x.id === ui.docEditId), { name, where: $('dWhere').value.trim(), category: $('dCat').value.trim() });
     $('docDialog').close();
     save(); renderAll();
 }
@@ -932,23 +1086,56 @@ function saveLinkDialog(e) {
 
 </script>
 <script>
-// Pending Tasks tab: a simple row-by-row to-do list
-function renderTasks() {
-    const rows = state.tasks.map((t) => `<li class="item ${t.done ? 'given' : ''}">
+// Tasks tab: categories, each with its own list of tasks (same idea as the original checklist)
+function findTask(id) {
+    for (const c of state.taskCats) {
+        const t = c.tasks.find((x) => x.id === id);
+        if (t) return { cat: c, task: t };
+    }
+    return null;
+}
+
+function taskRow(t) {
+    return `<li class="item ${t.done ? 'given' : ''}" data-id="${t.id}" data-task="1">
+        <span class="drag-handle" title="Drag to another category" aria-label="Drag to another category">⋮⋮</span>
         <label class="chk"><input type="checkbox" data-act="task" data-id="${t.id}" ${t.done ? 'checked' : ''}>Done</label>
-        <div class="item-main" data-act="editTask" data-id="${t.id}" title="Tap to edit"><div class="item-text"><div class="item-name">${esc(t.text)}</div></div><span class="chev">›</span></div></li>`).join('');
-    const doneN = state.tasks.filter((t) => t.done).length;
-    return `<div class="add-row"><input type="text" id="taskText" placeholder="Add a task, e.g. Renew passport" enterkeyhint="done">
-        <button class="btn primary" data-act="addTask">+ Add</button></div>
-        ${section('tasks', '📝 Pending tasks', state.tasks.length, doneN, rows || '<li class="empty">No tasks yet. Add your first one above.</li>')}
+        <div class="item-main" data-act="editTask" data-id="${t.id}" title="Tap to edit"><div class="item-text"><div class="item-name">${esc(t.text)}</div></div><span class="chev">›</span></div></li>`;
+}
+
+function renderTasks() {
+    const cats = state.taskCats;
+    const all = cats.flatMap((c) => c.tasks);
+    const doneN = all.filter((t) => t.done).length;
+    const sel = cats.some((c) => c.id === ui.taskCat) ? ui.taskCat : (cats[0] ? cats[0].id : '');
+    const opts = cats.map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    const catHtml = cats.map((c) => {
+        const d = c.tasks.filter((t) => t.done).length, n = c.tasks.length;
+        const rows = c.tasks.map(taskRow).join('') || '<li class="empty">No tasks in this category yet.</li>';
+        return `<div class="section ${ui.collapsed['tcat' + c.id] ? 'collapsed' : ''}" data-cat="${c.id}">
+            <div class="section-header" data-act="collapse" data-id="tcat${c.id}">
+                <h2><span class="caret">▾</span> ${esc(c.name)}</h2>
+                <span class="hdr-right"><span class="pill ${n > 0 && d === n ? 'done' : ''}">${d}/${n}</span>
+                <button class="icon-btn edit" data-act="editCat" data-id="${c.id}" aria-label="Edit category">✎</button></span></div>
+            <div class="bar cat-bar"><div style="width:${pct(d, n)}%"></div></div>
+            <ul class="list">${rows}</ul></div>`;
+    }).join('');
+    return `<div class="add-row"><input type="text" id="catName" placeholder="New category, e.g. Bookings" enterkeyhint="done">
+            <button class="btn" data-act="addCat">+ Add category</button></div>
+        <div class="add-row"><input type="text" id="taskText" placeholder="Add a task, e.g. Renew passport" enterkeyhint="done">
+            <select id="taskCat" class="cat-sel" aria-label="Category">${opts}</select>
+            <button class="btn primary" data-act="addTask">+ Add</button></div>
+        <div class="hint">${all.length ? doneN + ' of ' + all.length + ' tasks done. ' : ''}Drag ⋮⋮ to move a task to another category. Tap a task to edit it.</div>
+        ${catHtml || '<div class="empty">No categories yet. Add one above to get started.</div>'}
         ${doneN ? `<div class="add-row"><button class="btn" data-act="clearTasks">Clear ${doneN} completed</button></div>` : ''}`;
 }
 
 function openTaskDialog(id) {
-    const t = state.tasks.find((x) => x.id === id);
-    if (!t) return;
+    const f = findTask(id);
+    if (!f) return;
     ui.taskEditId = id;
-    $('tkText').value = t.text;
+    $('tkText').value = f.task.text;
+    $('tkCat').innerHTML = state.taskCats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    $('tkCat').value = f.cat.id;
     $('taskDialog').showModal();
 }
 
@@ -956,8 +1143,33 @@ function saveTaskDialog(e) {
     e.preventDefault();
     const text = $('tkText').value.trim();
     if (!text) { alert('Please enter the task.'); return; }
-    state.tasks.find((x) => x.id === ui.taskEditId).text = text;
+    const f = findTask(ui.taskEditId);
+    if (!f) return;
+    f.task.text = text;
+    const dest = state.taskCats.find((c) => c.id === $('tkCat').value);
+    if (dest && dest.id !== f.cat.id) {
+        f.cat.tasks = f.cat.tasks.filter((t) => t.id !== f.task.id);
+        dest.tasks.push(f.task);
+    }
     $('taskDialog').close();
+    save(); renderAll();
+}
+
+function openCatDialog(id) {
+    const c = state.taskCats.find((x) => x.id === id);
+    if (!c) return;
+    ui.catEditId = id;
+    $('cName').value = c.name;
+    $('catInfo').textContent = c.tasks.length + ' task' + (c.tasks.length === 1 ? '' : 's') + ' in this category.';
+    $('catDialog').showModal();
+}
+
+function saveCatDialog(e) {
+    e.preventDefault();
+    const name = $('cName').value.trim();
+    if (!name) { alert('Please enter a category name.'); return; }
+    state.taskCats.find((x) => x.id === ui.catEditId).name = name;
+    $('catDialog').close();
     save(); renderAll();
 }
 
@@ -983,7 +1195,7 @@ function renderManage() {
     <div class="section"><div class="section-header"><h2>💾 Backup</h2></div><div class="pad">
         <div class="add-row">
             <button class="btn primary" data-act="export">Export JSON</button>
-            <button class="btn" data-act="import">Import JSON</button>
+            <button class="btn" data-act="import">Import JSON (backup or add-on)</button>
             <button class="btn danger" data-act="reset">Reset everything</button></div></div></div>`;
 }
 
@@ -996,7 +1208,9 @@ function openItemDialog(id) {
     if (id && !it) return;
     $('dlgTitle').textContent = it ? 'Edit item' : 'Add item';
     $('dlgDelete').style.display = it ? '' : 'none';
+    $('splitRow').style.display = it ? '' : 'none';
     $('fName').value = it ? it.name : '';
+    $('fQty').innerHTML = qtyOptions(it ? Math.min(10, qtyOf(it)) : 1);
     $('fBag').innerHTML = '<option value="">📥 Not in a suitcase yet</option>' +
         state.bags.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
     $('fPerson').innerHTML = '<option value="">Not a gift</option>' +
@@ -1006,30 +1220,63 @@ function openItemDialog(id) {
     if (!it) $('fName').focus();
 }
 
+function commitItemFields(it) {
+    const name = $('fName').value.trim(), bagId = $('fBag').value, personId = $('fPerson').value;
+    if (it.personId !== personId) it.given = false;
+    Object.assign(it, { name: name || it.name, bagId, personId, qty: Number($('fQty').value) || 1 });
+    if (!bagId) { it.packed = false; it.given = false; }
+}
+
 function saveItemDialog(e) {
     e.preventDefault();
     const name = $('fName').value.trim();
     if (!name) { alert('Please enter an item name.'); return; }
-    const bagId = $('fBag').value, personId = $('fPerson').value;
-    if (ui.editId) {
-        const it = state.items.find((x) => x.id === ui.editId);
-        if (it.personId !== personId) it.given = false;
-        Object.assign(it, { name, bagId, personId });
-        if (!bagId) { it.packed = false; it.given = false; }
-    } else {
-        state.items.push({ id: uid(), name, bagId, personId, packed: false, given: false });
-    }
+    if (ui.editId) commitItemFields(state.items.find((x) => x.id === ui.editId));
+    else state.items.push({ id: uid(), name, qty: Number($('fQty').value) || 1, bagId: $('fBag').value, personId: $('fPerson').value, packed: false, given: false });
     $('itemDialog').close();
     save(); renderAll();
 }
 
+function openSplitDialog(id) {
+    const it = state.items.find((x) => x.id === id);
+    if (!it) return;
+    const q = qtyOf(it);
+    if (q < 2) { alert('Set the quantity to 2 or more first, then split it.'); return; }
+    ui.splitId = id;
+    $('splitHead').textContent = 'Split ' + it.name;
+    $('splitInfo').textContent = 'You have ' + q + '. Choose how many to move. The rest stay where they are.';
+    $('sCount').innerHTML = Array.from({ length: q - 1 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+    $('sBag').innerHTML = '<option value="">📥 Not in a suitcase yet</option>' +
+        state.bags.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+    $('sPerson').innerHTML = '<option value="">Not a gift</option>' +
+        state.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    $('sBag').value = it.bagId; $('sPerson').value = it.personId;
+    $('splitDialog').showModal();
+}
+
+function saveSplitDialog(e) {
+    e.preventDefault();
+    const it = state.items.find((x) => x.id === ui.splitId);
+    const n = Number($('sCount').value), bagId = $('sBag').value, personId = $('sPerson').value;
+    if (!it || !(n >= 1 && n < qtyOf(it))) return;
+    const packed = !!bagId && bagId === it.bagId && it.packed;
+    const given = packed && !!personId && personId === it.personId && it.given;
+    it.qty = qtyOf(it) - n;
+    state.items.push({ id: uid(), name: it.name, qty: n, bagId, personId, packed, given });
+    $('splitDialog').close();
+    toast('Split ' + n + ' of ' + it.name);
+    save(); renderAll();
+}
+
 function togglePack(it, checked) {
+    if (checked && !hasBag(it)) { toast('Put this item in a suitcase first, then tick Packed.'); return; }
     it.packed = checked;
     if (!checked) it.given = false;
 }
 
 function toggleGive(it, checked) {
-    if (checked && !it.packed) { alert('Pack this item first, then mark it given.'); return; }
+    if (checked && !it.personId) { toast('Choose who this gift is for first (tap the item), then tick Given.'); return; }
+    if (checked && !it.packed) { toast('Pack this item first, then mark it given.'); return; }
     it.given = checked;
 }
 
@@ -1058,15 +1305,60 @@ function exportData() {
     a.click();
 }
 
+// An add-on file ("india-trip-patch-v1") only ADDS trip stops, documents and attached files.
+// It never replaces or deletes anything you already have, and re-importing it does not create duplicates.
+async function mergePatch(p) {
+    const files = p.files || {};
+    const ids = Object.keys(files);
+    if (ids.length && (!window.cloud || !window.cloud.putFile)) {
+        alert('Sign in with Google first (bar at the top). This file contains ' + ids.length + ' document files that are saved to your cloud storage.');
+        return;
+    }
+    const nTrip = (p.trip || []).length, nDocs = (p.docs || []).length;
+    if (!confirm('Add ' + nTrip + ' trip stops, ' + nDocs + ' documents and ' + ids.length + ' files? Nothing you already have is replaced or deleted.')) return;
+    let n = 0;
+    for (const id of ids) {
+        n += 1;
+        toast('Uploading file ' + n + ' of ' + ids.length + '...');
+        try {
+            await Promise.race([window.cloud.putFile(id, files[id]), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))]);
+        } catch (e) {
+            alert('Stopped at file ' + n + ' of ' + ids.length + ' (' + files[id].name + '). ' + (e.code === 'permission-denied'
+                ? 'Firestore rules do not allow the files collection yet.' : (e.message === 'timeout' ? 'The upload timed out. Check your connection.' : (e.message || ''))) +
+                ' Nothing was added to your checklist. You can run the same file again safely.');
+            return;
+        }
+    }
+    const have = (arr, id) => arr.find((x) => x.id === id);
+    let addedTrip = 0, addedDocs = 0, addedFiles = 0, categorised = 0;
+    (p.trip || []).forEach((t) => { if (!have(state.trip, t.id)) { state.trip.push(t); addedTrip += 1; } });
+    (p.docs || []).forEach((d) => {
+        const cur = have(state.docs, d.id);
+        if (!cur) { state.docs.push(d); addedDocs += 1; addedFiles += (d.files || []).length; return; }
+        cur.files = cur.files || [];
+        (d.files || []).forEach((f) => { if (!cur.files.some((x) => x.id === f.id)) { cur.files.push(f); addedFiles += 1; } });
+    });
+    Object.entries(p.setCategory || {}).forEach(([id, cat]) => {
+        const d = have(state.docs, id);
+        if (d && !(d.category || '').trim()) { d.category = cat; categorised += 1; }
+    });
+    save(); renderAll();
+    alert('Done. Added ' + addedTrip + ' trip stops, ' + addedDocs + ' documents, ' + addedFiles + ' attached files. Categorised ' + categorised + ' existing documents.');
+}
+
 function importData(file) {
     const r = new FileReader();
-    r.onload = () => {
+    r.onload = async () => {
+        let s;
+        try { s = JSON.parse(r.result); } catch (e) { alert('That file is not a valid checklist file.'); return; }
+        if (s && s.format === 'india-trip-patch-v1') { await mergePatch(s); return; }
         try {
-            const s = JSON.parse(r.result);
             if (!(s.bags && s.people && s.items && s.docs)) throw new Error('bad file');
+            if (!confirm('This REPLACES everything in your checklist with the contents of this backup. Continue?')) return;
             s.trip = s.trip || [];
             s.links = s.links || [];
             s.tasks = s.tasks || [];
+            ensureTaskCats(s);
             state = s; save(); renderAll();
         } catch (e) { alert('That file is not a valid checklist backup.'); }
     };
@@ -1093,20 +1385,40 @@ const clickActs = {
     addTask: () => {
         const text = $('taskText').value.trim();
         if (!text) { $('taskText').focus(); return true; }
-        state.tasks.push({ id: uid(), text, done: false });
+        const cat = state.taskCats.find((c) => c.id === $('taskCat').value);
+        if (!cat) { alert('Add a category first, then add your task to it.'); return true; }
+        cat.tasks.push({ id: uid(), text, done: false });
+        ui.taskCat = cat.id;
         ui.focusTask = true;
+    },
+    addCat: () => {
+        const name = $('catName').value.trim();
+        if (!name) { $('catName').focus(); return true; }
+        const c = { id: uid(), name, tasks: [] };
+        state.taskCats.push(c);
+        ui.taskCat = c.id;
+        ui.focusTask = true;
+    },
+    editCat: (id) => { openCatDialog(id); return true; },
+    catCancel: () => { $('catDialog').close(); return true; },
+    catDelete: () => {
+        const c = state.taskCats.find((x) => x.id === ui.catEditId);
+        if (!c || !confirm('Delete the category "' + c.name + '"' + (c.tasks.length ? ' and its ' + c.tasks.length + ' task' + (c.tasks.length === 1 ? '' : 's') : '') + '?')) return true;
+        state.taskCats = state.taskCats.filter((x) => x.id !== c.id);
+        $('catDialog').close();
     },
     editTask: (id) => { openTaskDialog(id); return true; },
     taskCancel: () => { $('taskDialog').close(); return true; },
     taskDelete: () => {
-        if (!ui.taskEditId || !confirm('Delete this task?')) return true;
-        state.tasks = state.tasks.filter((x) => x.id !== ui.taskEditId);
+        const f = findTask(ui.taskEditId);
+        if (!f || !confirm('Delete this task?')) return true;
+        f.cat.tasks = f.cat.tasks.filter((t) => t.id !== f.task.id);
         $('taskDialog').close();
     },
     clearTasks: () => {
-        const n = state.tasks.filter((x) => x.done).length;
+        const n = state.taskCats.reduce((a, c) => a + c.tasks.filter((t) => t.done).length, 0);
         if (!n || !confirm('Remove ' + n + ' completed task' + (n === 1 ? '' : 's') + '?')) return true;
-        state.tasks = state.tasks.filter((x) => !x.done);
+        state.taskCats.forEach((c) => { c.tasks = c.tasks.filter((t) => !t.done); });
     },
     editLink: (id) => { openLinkDialog(id); return true; },
     linkCancel: () => { $('linkDialog').close(); return true; },
@@ -1130,10 +1442,21 @@ const clickActs = {
     quickAdd: () => {
         const name = $('quickName').value.trim();
         if (!name) { $('quickName').focus(); return true; }
-        state.items.push({ id: uid(), name, bagId: '', personId: '', packed: false, given: false });
+        state.items.push({ id: uid(), name, qty: Number($('quickQty').value) || 1, bagId: '', personId: '', packed: false, given: false });
         ui.focusQuick = true;
     },
     dlgCancel: () => { $('itemDialog').close(); return true; },
+    splitItem: () => {
+        const it = state.items.find((x) => x.id === ui.editId);
+        if (!it) return true;
+        commitItemFields(it);
+        save();
+        $('itemDialog').close();
+        renderAll();
+        openSplitDialog(it.id);
+        return true;
+    },
+    splitCancel: () => { $('splitDialog').close(); return true; },
     dlgDelete: () => {
         if (!ui.editId || !confirm('Delete this item?')) return true;
         state.items = state.items.filter((i) => i.id !== ui.editId);
@@ -1144,7 +1467,7 @@ const clickActs = {
     addDoc: () => {
         const name = $('docName').value.trim();
         if (!name) return true;
-        state.docs.push({ id: uid(), name, where: $('docWhere').value.trim(), done: false });
+        state.docs.push({ id: uid(), name, where: $('docWhere').value.trim(), category: $('docCat').value.trim(), done: false });
     },
     delDoc: (id) => {
         const d = state.docs.find((x) => x.id === id);
@@ -1187,7 +1510,7 @@ function onChange(e) {
         pack: () => togglePack(it, t.checked),
         give: () => toggleGive(it, t.checked),
         doc: () => { state.docs.find((d) => d.id === id).done = t.checked; },
-        task: () => { state.tasks.find((x) => x.id === id).done = t.checked; },
+        task: () => { const f = findTask(id); if (f) f.task.done = t.checked; },
         moveBag: () => {
             if (!t.value || !it) return;
             it.bagId = t.value;
@@ -1204,11 +1527,11 @@ function onChange(e) {
 </script>
 <script>
 // Drag items between suitcases with mouse or finger (Pointer Events, works on iPhone Safari)
-const drag = { it: null, ghost: null, src: null, over: null, x: 0, y: 0, dx: 0, dy: 0, raf: 0, pending: null, justDropped: 0 };
+const drag = { it: null, kind: 'item', ghost: null, src: null, over: null, x: 0, y: 0, dx: 0, dy: 0, raf: 0, pending: null, justDropped: 0 };
 
 function dropTargetAt(x, y) {
     const el = document.elementFromPoint(x, y);
-    return el ? el.closest('.section[data-bag]') : null;
+    return el ? el.closest(drag.kind === 'task' ? '.section[data-cat]' : '.section[data-bag]') : null;
 }
 
 function setOver(sec) {
@@ -1222,8 +1545,11 @@ function startDrag(e) {
     const h = e.target.closest('.drag-handle');
     if (!h || drag.it || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const li = h.closest('.item');
-    const it = li && state.items.find((x) => x.id === li.dataset.id);
+    const isTask = !!li && li.dataset.task === '1';
+    const found = isTask ? findTask(li.dataset.id) : null;
+    const it = li && (isTask ? (found && found.task) : state.items.find((x) => x.id === li.dataset.id));
     if (!it) return;
+    drag.kind = isTask ? 'task' : 'item';
     e.preventDefault();
     const r = li.getBoundingClientRect();
     drag.it = it; drag.src = li;
@@ -1261,7 +1587,7 @@ function autoScroll() {
 function endDrag(e, cancelled) {
     if (!drag.it) return;
     cancelAnimationFrame(drag.raf);
-    const id = drag.it.id, target = drag.over;
+    const id = drag.it.id, target = drag.over, kind = drag.kind;
     drag.ghost.remove();
     drag.src.classList.remove('drag-src');
     setOver(null);
@@ -1271,6 +1597,18 @@ function endDrag(e, cancelled) {
     if (drag.pending) {
         state = drag.pending; drag.pending = null;
         localStorage.setItem(KEY, JSON.stringify(state));
+    }
+    if (kind === 'task') {
+        const f = findTask(id), catId = target && target.dataset.cat;
+        const dest = catId && state.taskCats.find((c) => c.id === catId);
+        if (!cancelled && f && dest && dest.id !== f.cat.id) {
+            f.cat.tasks = f.cat.tasks.filter((t) => t.id !== id);
+            dest.tasks.push(f.task);
+            save();
+            toast('Moved to ' + dest.name);
+        }
+        renderAll();
+        return;
     }
     const cur = state.items.find((x) => x.id === id);
     if (!cancelled && target && cur) {
@@ -1294,6 +1632,7 @@ document.addEventListener('change', onChange);
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'quickName') { e.preventDefault(); onClick({ target: document.querySelector('[data-act="quickAdd"]') }); }
     if (e.key === 'Enter' && e.target.id === 'taskText') { e.preventDefault(); onClick({ target: document.querySelector('[data-act="addTask"]') }); }
+    if (e.key === 'Enter' && e.target.id === 'catName') { e.preventDefault(); onClick({ target: document.querySelector('[data-act="addCat"]') }); }
 });
 document.addEventListener('pointerdown', startDrag);
 document.addEventListener('pointermove', moveDrag, { passive: false });
@@ -1301,10 +1640,13 @@ document.addEventListener('pointerup', (e) => endDrag(e, false));
 document.addEventListener('pointercancel', (e) => endDrag(e, true));
 document.addEventListener('touchmove', (e) => { if (drag.it) e.preventDefault(); }, { passive: false });
 $('itemForm').addEventListener('submit', saveItemDialog);
+$('splitForm').addEventListener('submit', saveSplitDialog);
 $('tripForm').addEventListener('submit', saveTripDialog);
 $('linkForm').addEventListener('submit', saveLinkDialog);
 $('docForm').addEventListener('submit', saveDocDialog);
 $('taskForm').addEventListener('submit', saveTaskDialog);
+$('catForm').addEventListener('submit', saveCatDialog);
+document.addEventListener('change', (e) => { if (e.target.id === 'taskCat') ui.taskCat = e.target.value; });
 $('attachFile').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
@@ -1324,6 +1666,8 @@ window.applyRemote = (s) => {
     s.trip = s.trip || (state && state.trip) || [];
     s.links = s.links || (state && state.links) || [];
     s.tasks = s.tasks || (state && state.tasks) || [];
+    if (!Array.isArray(s.taskCats) && state && Array.isArray(state.taskCats)) s.taskCats = state.taskCats;
+    ensureTaskCats(s);
     if (drag.it) { drag.pending = s; return; }
     state = s;
     localStorage.setItem(KEY, JSON.stringify(state));
