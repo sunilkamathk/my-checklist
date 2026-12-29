@@ -165,7 +165,20 @@ tr.done-row .si-name { color: var(--muted); }
     border-radius: 26px; border: none; cursor: pointer; font-size: 24px; color: #fff;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
 .ai-fab:active { transform: scale(0.95); }
-.ai-dialog { width: min(96vw, 560px); max-height: 88vh; overflow-y: auto; }
+.ai-dialog { width: min(96vw, 560px); max-height: 90vh; overflow: hidden; padding: 14px; }
+.ai-dialog[open] { display: flex; flex-direction: column; }
+#aiBody { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ai-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.ai-new { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.ai-new:disabled { opacity: 0.4; }
+.ai-thread { overflow-y: auto; min-height: 90px; max-height: 52vh; display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 8px;
+    -webkit-overflow-scrolling: touch; }
+.ai-thread > * { flex-shrink: 0; }
+.ai-msg { max-width: 92%; padding: 9px 12px; border-radius: 16px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+.ai-msg.bot { align-self: flex-start; background: var(--card2); color: var(--text); border-bottom-left-radius: 4px; }
+.ai-row.ai-del .ai-row-text { color: var(--red); }
+.ai-wide.ai-danger { background: var(--red); }
 .ai-dialog .seg { margin-top: 10px; }
 .ai-dialog textarea { width: 100%; font: 16px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); background: var(--card);
     border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; outline: none; }
@@ -202,6 +215,11 @@ tr.done-row .si-name { color: var(--muted); }
 /* Links */
 .tag.qty { background: var(--accent); color: #fff; font-weight: 700; }
 .qty-sel { flex: 0 0 88px; }
+.quick { margin-bottom: 12px; }
+.quick-top { display: flex; gap: 8px; margin-bottom: 8px; }
+.quick-top input { flex: 1; min-width: 0; }
+.quick-sel { display: grid; grid-template-columns: 78px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.quick-sel select { min-width: 0; width: 100%; text-overflow: ellipsis; padding: 0 8px; }
 .split-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 table.sum td.qn { font-weight: 700; }
 table.sum tr.tot td { font-weight: 700; border-top: 2px solid var(--line); background: var(--card2); }
@@ -321,7 +339,6 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
 
 <button class="ai-fab" id="aiFab" data-act="aiOpen" aria-label="Ask Gemini">✨</button>
 <dialog id="aiDialog" class="ai-dialog">
-    <h3>✨ Ask Gemini</h3>
     <div id="aiBody"></div>
 </dialog>
 
@@ -665,10 +682,15 @@ function renderBags() {
     const searching = !!ui.q.trim() || ui.filter !== 'all';
     const hint = searching
         ? '<div class="hint">Showing only suitcases with matching items.</div>'
-        : '<div class="hint">Bought something but not sure where it goes? Add it to <b>Not in a suitcase yet</b>, then drag ⋮⋮ or use Move to suitcase. Tap an item to edit it.</div>'
-          + `<div class="add-row"><input type="text" id="quickName" placeholder="Quick add an item you bought" enterkeyhint="done">
-            <select id="quickQty" class="qty-sel" aria-label="Quantity">${qtyOptions(1, 'Qty ')}</select>
-            <button class="btn primary" data-act="quickAdd">+ Add</button></div>`;
+        : '<div class="hint">Add an item below and choose its suitcase and who it is for. Leave the suitcase as <b>Not in a suitcase yet</b> if you have not decided. Tap an item to edit it, or drag ⋮⋮ to move it.</div>'
+          + `<div class="quick">
+            <div class="quick-top"><input type="text" id="quickName" placeholder="Item you bought (e.g. Cashew packs)" enterkeyhint="done">
+                <button class="btn primary" data-act="quickAdd">+ Add</button></div>
+            <div class="quick-sel">
+                <select id="quickQty" aria-label="Quantity">${qtyOptions(1, 'Qty ')}</select>
+                <select id="quickBag" aria-label="Suitcase"><option value="">📥 Not in a suitcase yet</option>${state.bags.map((b) => `<option value="${b.id}" ${b.id === ui.quickBag ? 'selected' : ''}>🧳 ${esc(b.name)}</option>`).join('')}</select>
+                <select id="quickPerson" aria-label="Gift for"><option value="">Not a gift</option>${state.people.map((p) => `<option value="${p.id}" ${p.id === ui.quickPerson ? 'selected' : ''}>🎁 for ${esc(p.name)}</option>`).join('')}</select>
+            </div></div>`;
     const out = bagGroups().map((g) => {
         const shown = g.items.filter(matches).sort(byName);
         if (searching && !shown.length) return '';
@@ -1481,8 +1503,12 @@ const clickActs = {
     quickAdd: () => {
         const name = $('quickName').value.trim();
         if (!name) { $('quickName').focus(); return true; }
-        state.items.push({ id: uid(), name, qty: Number($('quickQty').value) || 1, bagId: '', personId: '', packed: false, given: false });
+        const bagId = state.bags.some((b) => b.id === $('quickBag').value) ? $('quickBag').value : '';
+        const personId = state.people.some((p) => p.id === $('quickPerson').value) ? $('quickPerson').value : '';
+        state.items.push({ id: uid(), name, qty: Number($('quickQty').value) || 1, bagId, personId, packed: false, given: false });
+        ui.quickBag = bagId; ui.quickPerson = personId;
         ui.focusQuick = true;
+        toast('Added ' + name + ' → ' + bagName(bagId) + (personId ? ' · for ' + personName(personId) : ''));
     },
     dlgCancel: () => { $('itemDialog').close(); return true; },
     splitItem: () => {
@@ -1665,24 +1691,27 @@ function endDrag(e, cancelled) {
 
 </script>
 <script>
-// Gemini assistant: turns plain-English requests into proposed changes (you approve before anything is saved),
-// and answers questions / writes a summary from your checklist data.
-const AI_TYPES = ['add_task', 'add_task_category', 'complete_task', 'add_bag', 'add_person', 'add_item',
-    'move_item', 'set_item_packed', 'add_trip_stop', 'add_document', 'add_link'];
+// Gemini assistant: ONE chat for everything. Ask for a list or a summary, then add, change or delete things.
+// Gemini only PROPOSES changes. Nothing is saved until you tick what you want and tap Apply, and Undo is available straight after.
+const AI_TYPES = ['add_task', 'add_task_category', 'complete_task', 'update_task', 'delete_task',
+    'add_bag', 'add_person', 'add_item', 'update_item', 'move_item', 'set_item_packed', 'delete_item',
+    'add_trip_stop', 'delete_trip_stop', 'add_document', 'delete_document', 'add_link', 'delete_link'];
+const AI_DELETES = ['delete_task', 'delete_item', 'delete_trip_stop', 'delete_document', 'delete_link'];
+const AI_STR = { type: 'string' };
 const AI_SCHEMA = {
     type: 'object',
     properties: {
-        reply: { type: 'string' },
+        reply: AI_STR,
         actions: {
             type: 'array',
             items: {
                 type: 'object',
                 properties: {
                     type: { type: 'string', enum: AI_TYPES },
-                    name: { type: 'string' }, text: { type: 'string' }, category: { type: 'string' },
-                    bag: { type: 'string' }, person: { type: 'string' }, qty: { type: 'integer' },
-                    packed: { type: 'boolean' }, place: { type: 'string' }, from: { type: 'string' },
-                    to: { type: 'string' }, note: { type: 'string' }, where: { type: 'string' }, url: { type: 'string' }
+                    name: AI_STR, newName: AI_STR, text: AI_STR, newText: AI_STR,
+                    category: AI_STR, fromCategory: AI_STR, bag: AI_STR, fromBag: AI_STR,
+                    person: AI_STR, giftFor: AI_STR, qty: { type: 'integer' }, packed: { type: 'boolean' },
+                    place: AI_STR, from: AI_STR, to: AI_STR, note: AI_STR, where: AI_STR, url: AI_STR
                 },
                 required: ['type']
             }
@@ -1690,53 +1719,51 @@ const AI_SCHEMA = {
     },
     required: ['reply', 'actions']
 };
-const AI_ACT_SYSTEM = `You help manage a personal India trip checklist app. Turn the user's request into a list of actions.
-Allowed action types and their fields:
-- add_task: text (required), category (an existing task category name, or a new one)
+const AI_SYSTEM = `You are the assistant inside a personal India trip checklist app (January to February 2027). You answer questions, show lists and summaries, and propose changes. The user's current data is in the JSON "Context".
+Always answer with JSON containing "reply" and "actions".
+"reply": your answer as plain text for a phone screen. If the user asks to see a list, put the list in the reply: one line per entry starting with "• ", and short titles on their own line. Use the exact numbers in "stats" for totals. No markdown symbols (no ** or #). If you propose changes, also say in one short sentence what you propose.
+"actions": changes you propose (an empty array when the user only asked a question). Nothing changes until the user approves them.
+Action types and fields:
+- add_task: text (required), category (existing task category name, or a new one; if empty the first category is used)
 - add_task_category: name
-- complete_task: text (an existing task's text)
+- complete_task: text, category (optional, to pick the right task)
+- update_task: text (the existing task), newText (new wording, optional), category (category to move it to, optional), fromCategory (optional, to pick the right task)
+- delete_task: text, category (optional, to pick the right task)
 - add_bag: name (a new suitcase)
 - add_person: name (a new gift recipient)
-- add_item: name (required), qty (1-10), bag (existing suitcase name, or empty if not in a suitcase yet), person (gift recipient, or empty), packed (true only if the user says it is already packed)
-- move_item: name (existing item), bag (target suitcase, or empty for not in a suitcase yet), person (optional, to pick the right item when several share a name)
-- set_item_packed: name, packed (true/false), person (optional)
+- add_item: name (required), qty (1 to 10), bag (existing suitcase name, or empty for not in a suitcase yet), person (gift recipient, or empty), packed (true only if the user says it is already packed)
+- update_item: name (the existing item), newName (optional), qty (optional, 1 to 10), giftFor (a person's name, or "none" to make it not a gift; optional), person and fromBag (optional, only to pick the right item)
+- move_item: name (existing item), bag (target suitcase, or empty for not in a suitcase yet), person and fromBag (optional, to pick the right item)
+- set_item_packed: name, packed (true or false), person and fromBag (optional, to pick the right item)
+- delete_item: name, person and fromBag (optional, to pick the right item)
 - add_trip_stop: place, from (YYYY-MM-DD), to (YYYY-MM-DD, same as from for one day), note
+- delete_trip_stop: place, from (optional, to pick the right stop)
 - add_document: name, where, category
+- delete_document: name
 - add_link: name (title), url, note
+- delete_link: name (title)
 Rules:
-1. Refer to existing suitcases, people, task categories and items using their exact names from the context.
-2. To use a new suitcase or person, add it first with add_bag or add_person, then refer to the new name.
-3. The trip is in January to February 2027 unless the user says otherwise. Use "today" from the context for relative dates.
-4. Nothing can be deleted or renamed with actions. If asked to delete or rename, return no actions and say to do it in the app.
-5. If the request is unclear, return no actions and ask one short question in "reply".
-6. Never invent booking numbers or facts. At most 30 actions.
-7. "reply" is one or two short sentences describing what you propose.`;
-const AI_SUM_SYSTEM = `You answer questions about a personal India trip checklist, using only the JSON data provided.
-Use the numbers in "stats" exactly; do not recount or guess. Be concise and practical.
-Write plain text only: short section titles on their own line, and bullet lines starting with "• ". Do not use markdown symbols such as ** or #.
-If the data does not contain the answer, say so.`;
-const AI_EXAMPLES = {
-    act: [
-        'Add a task to Bookings: book a cab from Mumbai airport on 17 Jan',
-        'Add a new suitcase called Cabin backpack and put the chargers in it',
-        'I bought 3 packs of cashews for Sudhir, put them in Parents - Black Suitcase 19 Kg',
-        'Mark Diapers as packed',
-        'Add a trip stop: Kankavali from 20 Jan to 22 Jan'
-    ],
-    sum: [
-        'Summarise my trip readiness',
-        'What is still not packed?',
-        'Which gifts are not in a suitcase yet?',
-        'What should I do this week?'
-    ]
-};
+1. Use the exact suitcase, person, category, task and item names from the Context.
+2. Several items can share a name. Use person and fromBag to pick one. If it is still unclear, propose nothing and ask which one in "reply".
+3. To use a new suitcase or person, add it first with add_bag or add_person, then refer to the new name.
+4. Words like "the second one", "that task" or "those" refer to the lists in the conversation so far.
+5. Only delete what the user clearly asked to delete, and nothing else. You cannot delete or rename suitcases, people or task categories: tell the user to do that in the app.
+6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.`;
+const AI_EXAMPLES = [
+    'List my tasks in General',
+    'What is still not packed?',
+    'Summarise my trip readiness',
+    'Add a task to General: book a cab from Mumbai airport',
+    'Add a new suitcase called Cabin backpack'
+];
 
-ui.ai = { mode: 'act', prompt: '', busy: false, error: '', plan: null, pick: [], results: null, summary: '', undo: null };
+ui.ai = { prompt: '', busy: false, error: '', thread: [], undo: null, listening: false };
 
 const aiNorm = (s) => String(s == null ? '' : s).trim().toLowerCase();
 const aiStr = (v, max) => String(v == null ? '' : v).trim().slice(0, max || 200);
 const aiRedact = (s) => String(s || '').replace(/\b(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{6,}\b/g, '[ref]');
 const AI_POOL = ['', 'none', 'no bag', 'no suitcase', 'not in a suitcase', 'not in a suitcase yet', 'unassigned', 'pool'];
+const AI_NOGIFT = ['none', 'no one', 'nobody', 'not a gift', 'no gift'];
 const aiDateOk = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z'));
 
 function aiFind(list, name, key) {
@@ -1772,10 +1799,23 @@ function aiItem(S, a) {
         if (p.err) return { err: p.err };
         list = list.filter((i) => i.personId === p.id);
     }
+    if (aiNorm(a.fromBag)) {
+        const b = aiBagId(S, a.fromBag);
+        if (b.err) return { err: b.err };
+        list = b.id ? list.filter((i) => i.bagId === b.id) : list.filter((i) => !S.bags.some((x) => x.id === i.bagId));
+    }
     const r = aiFind(list, a.name);
     if (r.hit) return { hit: r.hit };
     if (r.many) return { err: '"' + a.name + '" matches ' + r.many.length + ' items, so do this one by hand' };
     return { err: 'no item called "' + a.name + '"' };
+}
+
+function aiTask(S, text, category) {
+    const cats = aiNorm(category) ? S.taskCats.filter((c) => aiNorm(c.name) === aiNorm(category)) : S.taskCats;
+    if (aiNorm(category) && !cats.length) return { err: 'no task category called "' + category + '"' };
+    const r = aiFind(cats.flatMap((c) => c.tasks), text, 'text');
+    if (r.hit) return { task: r.hit, cat: cats.find((c) => c.tasks.includes(r.hit)) };
+    return { err: r.many ? '"' + text + '" matches ' + r.many.length + ' tasks, so do this one by hand' : 'no task called "' + text + '"' };
 }
 
 function aiTaskCat(S, name) {
@@ -1792,24 +1832,33 @@ function aiTaskCat(S, name) {
 function aiDescribe(a) {
     const q = (s) => '“' + aiStr(s, 80) + '”';
     const bag = (b) => (AI_POOL.includes(aiNorm(b)) ? 'Not in a suitcase yet' : aiStr(b, 60));
+    const where = (a.person ? ' · for ' + aiStr(a.person, 40) : '') + (aiNorm(a.fromBag) ? ' · in ' + bag(a.fromBag) : '');
     switch (a.type) {
         case 'add_task': return '📝 Add task ' + q(a.text) + (a.category ? ' in ' + aiStr(a.category, 60) : '');
         case 'add_task_category': return '🗂 New task category ' + q(a.name);
         case 'complete_task': return '✅ Mark task ' + q(a.text) + ' done';
+        case 'update_task': return '✏️ Task ' + q(a.text) + (a.newText ? ' → ' + q(a.newText) : '') + (a.category ? ' · move to ' + aiStr(a.category, 60) : '');
+        case 'delete_task': return '🗑 Delete task ' + q(a.text);
         case 'add_bag': return '🧳 New suitcase ' + q(a.name);
         case 'add_person': return '👤 New person ' + q(a.name);
         case 'add_item': return '🎁 Add ' + q(a.name) + (Number(a.qty) > 1 ? ' ×' + Math.min(10, Math.round(a.qty)) : '') + ' → ' + bag(a.bag)
             + (a.person ? ' · for ' + aiStr(a.person, 60) : '') + (a.packed ? ' · packed' : '');
-        case 'move_item': return '↔️ Move ' + q(a.name) + ' → ' + bag(a.bag);
-        case 'set_item_packed': return '📦 Mark ' + q(a.name) + (a.packed === false ? ' not packed' : ' packed');
+        case 'update_item': return '✏️ Change ' + q(a.name) + where + (a.newName ? ' → name ' + q(a.newName) : '')
+            + (Number(a.qty) > 0 ? ' · qty ' + Math.min(10, Math.round(a.qty)) : '') + (aiNorm(a.giftFor) ? ' · gift for ' + aiStr(a.giftFor, 40) : '');
+        case 'move_item': return '↔️ Move ' + q(a.name) + where + ' → ' + bag(a.bag);
+        case 'set_item_packed': return '📦 Mark ' + q(a.name) + where + (a.packed === false ? ' not packed' : ' packed');
+        case 'delete_item': return '🗑 Delete item ' + q(a.name) + where;
         case 'add_trip_stop': return '📅 Trip stop ' + q(a.place) + ' ' + aiStr(a.from, 10) + (a.to && a.to !== a.from ? ' to ' + aiStr(a.to, 10) : '');
+        case 'delete_trip_stop': return '🗑 Delete trip stop ' + q(a.place) + (a.from ? ' (' + aiStr(a.from, 10) + ')' : '');
         case 'add_document': return '📄 Document ' + q(a.name) + (a.category ? ' (' + aiStr(a.category, 60) + ')' : '');
+        case 'delete_document': return '🗑 Delete document ' + q(a.name);
         case 'add_link': return '🔗 Link ' + q(a.name);
+        case 'delete_link': return '🗑 Delete link ' + q(a.name);
         default: return '❓ Unknown action';
     }
 }
 
-// Applies the picked actions in order to S (the real state, or a copy for a dry run).
+// Applies the picked actions in order to S (the real state, or a copy for a preview).
 function applyAiActions(S, actions, pick) {
     return actions.map((a, i) => {
         if (!pick[i]) return { ok: false, skipped: true, msg: 'not selected' };
@@ -1830,11 +1879,28 @@ function applyAiActions(S, actions, pick) {
                     return { ok: true, msg: 'added' };
                 }
                 case 'complete_task': {
-                    const all = S.taskCats.flatMap((c) => c.tasks);
-                    const r = aiFind(all, a.text, 'text');
-                    if (!r.hit) return { ok: false, msg: r.many ? 'matches ' + r.many.length + ' tasks' : 'no such task' };
-                    r.hit.done = true;
+                    const r = aiTask(S, a.text, a.category); if (r.err) return { ok: false, msg: r.err };
+                    r.task.done = true;
                     return { ok: true, msg: 'done' };
+                }
+                case 'update_task': {
+                    const r = aiTask(S, a.text, a.fromCategory); if (r.err) return { ok: false, msg: r.err };
+                    const newText = aiStr(a.newText, 200);
+                    let dest = null;
+                    if (aiNorm(a.category)) {
+                        const d = aiFind(S.taskCats, a.category);
+                        if (!d.hit) return { ok: false, msg: 'no task category called "' + a.category + '"' };
+                        dest = d.hit;
+                    }
+                    if (!newText && !(dest && dest !== r.cat)) return { ok: false, msg: 'nothing to change' };
+                    if (newText) r.task.text = newText;
+                    if (dest && dest !== r.cat) { r.cat.tasks.splice(r.cat.tasks.indexOf(r.task), 1); dest.tasks.push(r.task); }
+                    return { ok: true, msg: 'updated' };
+                }
+                case 'delete_task': {
+                    const r = aiTask(S, a.text, a.category); if (r.err) return { ok: false, msg: r.err };
+                    r.cat.tasks.splice(r.cat.tasks.indexOf(r.task), 1);
+                    return { ok: true, msg: 'deleted' };
                 }
                 case 'add_bag': case 'add_person': {
                     const list = a.type === 'add_bag' ? S.bags : S.people, name = aiStr(a.name, 60);
@@ -1853,6 +1919,21 @@ function applyAiActions(S, actions, pick) {
                     S.items.push({ id: uid(), name, qty, bagId: b.id, personId: p.id, packed, given: false });
                     return { ok: true, msg: raw > 10 ? 'added (quantity capped at 10)' : 'added' };
                 }
+                case 'update_item': {
+                    const it = aiItem(S, a); if (it.err) return { ok: false, msg: it.err };
+                    const newName = aiStr(a.newName, 120), q = Math.round(Number(a.qty)), g = aiNorm(a.giftFor);
+                    if (!newName && !(q > 0) && !g) return { ok: false, msg: 'nothing to change' };
+                    let person = null;
+                    if (g && !AI_NOGIFT.includes(g)) { person = aiPersonId(S, a.giftFor); if (person.err) return { ok: false, msg: person.err }; }
+                    if (newName) it.hit.name = newName;
+                    if (q > 0) it.hit.qty = Math.min(10, q);
+                    if (g) {
+                        const id = person ? person.id : '';
+                        if (id !== it.hit.personId) it.hit.given = false;
+                        it.hit.personId = id;
+                    }
+                    return { ok: true, msg: 'updated' };
+                }
                 case 'move_item': {
                     const it = aiItem(S, a); if (it.err) return { ok: false, msg: it.err };
                     const b = aiBagId(S, a.bag); if (b.err) return { ok: false, msg: b.err };
@@ -1868,6 +1949,11 @@ function applyAiActions(S, actions, pick) {
                     if (!want) it.hit.given = false;
                     return { ok: true, msg: want ? 'packed' : 'unpacked' };
                 }
+                case 'delete_item': {
+                    const it = aiItem(S, a); if (it.err) return { ok: false, msg: it.err };
+                    S.items.splice(S.items.indexOf(it.hit), 1);
+                    return { ok: true, msg: 'deleted' };
+                }
                 case 'add_trip_stop': {
                     const place = aiStr(a.place, 80), from = aiStr(a.from, 10), to = aiStr(a.to, 10) || from;
                     if (!place) return { ok: false, msg: 'no place' };
@@ -1876,11 +1962,26 @@ function applyAiActions(S, actions, pick) {
                     S.trip.push({ id: uid(), place, from, to, note: aiStr(a.note, 300) });
                     return { ok: true, msg: 'added' };
                 }
+                case 'delete_trip_stop': {
+                    let list = S.trip;
+                    if (aiNorm(a.from)) list = list.filter((t) => t.from === aiStr(a.from, 10));
+                    const r = aiFind(list, a.place, 'place');
+                    if (!r.hit) return { ok: false, msg: r.many ? 'matches ' + r.many.length + ' stops, so do this one by hand' : 'no such trip stop' };
+                    S.trip.splice(S.trip.indexOf(r.hit), 1);
+                    return { ok: true, msg: 'deleted' };
+                }
                 case 'add_document': {
                     const name = aiStr(a.name, 160);
                     if (!name) return { ok: false, msg: 'no name' };
                     S.docs.push({ id: uid(), name, where: aiStr(a.where, 80), category: aiStr(a.category, 60), done: false });
                     return { ok: true, msg: 'added' };
+                }
+                case 'delete_document': {
+                    const r = aiFind(S.docs, a.name);
+                    if (!r.hit) return { ok: false, msg: r.many ? 'matches ' + r.many.length + ' documents, so do this one by hand' : 'no such document' };
+                    if ((r.hit.files || []).length) return { ok: false, msg: 'it has attached files: delete it in the Docs tab' };
+                    S.docs.splice(S.docs.indexOf(r.hit), 1);
+                    return { ok: true, msg: 'deleted' };
                 }
                 case 'add_link': {
                     const title = aiStr(a.name || a.text, 120), url = normUrl(a.url);
@@ -1889,36 +1990,39 @@ function applyAiActions(S, actions, pick) {
                     S.links.push({ id: uid(), title, url, note: aiStr(a.note, 200) });
                     return { ok: true, msg: 'added' };
                 }
+                case 'delete_link': {
+                    const r = aiFind(S.links, a.name, 'title');
+                    if (!r.hit) return { ok: false, msg: r.many ? 'matches ' + r.many.length + ' links, so do this one by hand' : 'no such link' };
+                    S.links.splice(S.links.indexOf(r.hit), 1);
+                    return { ok: true, msg: 'deleted' };
+                }
                 default: return { ok: false, msg: 'unknown action' };
             }
         } catch (e) { return { ok: false, msg: 'could not apply' }; }
     });
 }
 
-function aiContext(mode) {
+function aiContext() {
     const bagOf = (i) => (state.bags.find((b) => b.id === i.bagId) || {}).name || null;
-    const ctx = {
+    const s = stats(), allT = state.taskCats.flatMap((c) => c.tasks);
+    return {
         today: todayIso(),
-        suitcases: state.bags.map((b) => b.name),
-        people: state.people.map((p) => p.name),
-        taskCategories: state.taskCats.map((c) => ({ name: c.name, tasks: c.tasks.map((t) => ({ text: t.text, done: !!t.done })) })),
-        items: state.items.slice(0, 400).map((i) => ({ name: i.name, qty: qtyOf(i), suitcase: bagOf(i), giftFor: personName(i.personId) || null, packed: !!i.packed, given: !!i.given })),
-        trip: tripSorted().map((t) => ({ place: t.place, from: t.from, to: t.to, note: aiRedact(t.note).slice(0, 160) })),
-        documents: state.docs.map((d) => ({ name: aiRedact(d.name).slice(0, 120), category: d.category || '', where: d.where || '', ready: !!d.done })),
-        links: state.links.map((l) => l.title)
-    };
-    if (mode === 'sum') {
-        const s = stats(), allT = state.taskCats.flatMap((c) => c.tasks);
-        ctx.stats = {
+        stats: {
             itemUnits: s.total, packedUnits: s.packed, giftUnits: s.giftTotal, givenUnits: s.given,
             unitsNotInSuitcase: sumQ(state.items.filter((i) => !hasBag(i))),
             giftUnitsNotInSuitcase: sumQ(state.items.filter((i) => i.personId && !hasBag(i))),
             tasksTotal: allT.length, tasksDone: allT.filter((t) => t.done).length,
             documentsTotal: s.docTotal, documentsReady: s.docDone,
             perSuitcase: state.bags.map((b) => { const l = state.items.filter((i) => i.bagId === b.id); return { suitcase: b.name, units: sumQ(l), packed: sumQ(l.filter((i) => i.packed)) }; })
-        };
-    }
-    return ctx;
+        },
+        suitcases: state.bags.map((b) => b.name),
+        people: state.people.map((p) => p.name),
+        taskCategories: state.taskCats.map((c) => ({ name: c.name, tasks: c.tasks.map((t) => ({ text: t.text, done: !!t.done })) })),
+        items: state.items.slice(0, 400).map((i) => ({ name: i.name, qty: qtyOf(i), suitcase: bagOf(i), giftFor: personName(i.personId) || null, packed: !!i.packed, given: !!i.given })),
+        trip: tripSorted().map((t) => ({ place: t.place, from: t.from, to: t.to, note: aiRedact(t.note).slice(0, 160) })),
+        documents: state.docs.map((d) => ({ name: aiRedact(d.name).slice(0, 120), category: d.category || '', where: d.where || '', ready: !!d.done, attachedFiles: (d.files || []).length })),
+        links: state.links.map((l) => l.title)
+    };
 }
 
 function aiParsePlan(text) {
@@ -1926,13 +2030,13 @@ function aiParsePlan(text) {
     const obj = JSON.parse(raw);
     const actions = (Array.isArray(obj.actions) ? obj.actions : [])
         .filter((a) => a && AI_TYPES.includes(a.type)).slice(0, 30);
-    return { reply: aiStr(obj.reply, 400), actions };
+    return { reply: aiStr(obj.reply, 6000).replace(/\*\*/g, '').replace(/^#+\s*/gm, ''), actions };
 }
 
 function aiErrorText(e) {
     const msg = String((e && (e.code || '')) + ' ' + (e && e.message || ''));
     if (/api-not-enabled|not been used|is disabled|AI Logic/i.test(msg)) return 'Gemini is not switched on for this Firebase project yet. Follow step 1 of the setup (Firebase AI Logic).';
-    if (/app.?check/i.test(msg)) return 'App Check blocked the request. Check the reCAPTCHA site key and that ' + location.hostname + ' is allowed in App Check.';
+    if (/app.?check/i.test(msg)) return 'App Check blocked the request. Either finish the App Check setup or set App Check for AI Logic to Unenforced in the Firebase console.';
     if (/not.?found|404|is not supported|unknown model/i.test(msg)) return 'The Gemini model "' + (window.gemini ? window.gemini.model : '') + '" is not available. Change GEMINI_CONFIG.model in the file.';
     if (/429|quota|resource.?exhausted|rate/i.test(msg)) return 'Gemini usage limit reached. Try again in a little while.';
     if (/timeout/i.test(msg)) return 'Gemini took too long to answer. Try again.';
@@ -1941,61 +2045,100 @@ function aiErrorText(e) {
 }
 
 async function aiAsk() {
-    const prompt = aiStr(ui.ai.prompt, 2000);
-    if (!prompt) { ui.ai.error = 'Type what you want first.'; renderAi(); return; }
+    const A = ui.ai, text = aiStr(A.prompt, 2000);
+    if (!text) { A.error = 'Type or say what you want first.'; renderAi(true); return; }
+    if (A.busy) return;
     if (!window.gemini) {
-        ui.ai.error = window.cloud ? 'Gemini is still starting. Try again in a moment.' : 'Sign in with Google first (bar at the top).';
-        renderAi(); return;
+        A.error = window.cloud ? 'Gemini is still starting. Try again in a moment.' : 'Sign in with Google first (bar at the top).';
+        renderAi(true); return;
     }
-    const mode = ui.ai.mode;
-    Object.assign(ui.ai, { busy: true, error: '', plan: null, results: null, summary: '' });
+    A.thread.forEach((m) => { if (m.role === 'ai' && m.status === 'pending') m.status = 'dismissed'; });
+    const history = A.thread.slice(-8).map((m) => (m.role === 'user' ? 'User: ' : 'Assistant: ') + m.text
+        + (m.role === 'ai' && m.actions && m.actions.length ? ' [' + (m.status === 'applied' ? 'the proposed changes were applied' : 'the proposed changes were NOT applied') + ']' : '')).join('\n');
+    const userMsg = { id: uid(), role: 'user', text };
+    A.thread.push(userMsg);
+    A.prompt = ''; A.busy = true; A.error = '';
     renderAi();
     try {
-        const ctx = JSON.stringify(aiContext(mode));
-        const call = mode === 'act'
-            ? window.gemini.generate({ system: AI_ACT_SYSTEM, json: true, schema: AI_SCHEMA, prompt: 'Context:\n' + ctx + '\n\nRequest:\n' + prompt })
-            : window.gemini.generate({ system: AI_SUM_SYSTEM, json: false, prompt: 'Data:\n' + ctx + '\n\nQuestion:\n' + prompt });
-        const text = await Promise.race([call, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))]);
-        if (mode === 'act') {
-            let plan;
-            try { plan = aiParsePlan(text); } catch (e) { throw new Error('Gemini sent an answer the app could not read. Try rephrasing.'); }
-            ui.ai.plan = plan;
-            ui.ai.pick = plan.actions.map(() => true);
-        } else {
-            ui.ai.summary = String(text || '').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').trim() || 'Gemini returned an empty answer.';
-        }
+        const prompt = 'Context (current data):\n' + JSON.stringify(aiContext()) + '\n\nConversation so far:\n' + (history || '(none)') + '\n\nUser request:\n' + text;
+        const raw = await Promise.race([
+            window.gemini.generate({ system: AI_SYSTEM, json: true, schema: AI_SCHEMA, prompt }),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))
+        ]);
+        let plan;
+        try { plan = aiParsePlan(raw); } catch (e) { throw new Error('Gemini sent an answer the app could not read. Try rephrasing.'); }
+        A.thread.push({
+            id: uid(), role: 'ai', actions: plan.actions, pick: plan.actions.map(() => true),
+            status: plan.actions.length ? 'pending' : 'info',
+            text: plan.reply || (plan.actions.length ? 'Here is what I propose.' : 'Done.')
+        });
     } catch (e) {
-        ui.ai.error = /could not read/.test(e.message) ? e.message : aiErrorText(e);
+        A.thread = A.thread.filter((m) => m !== userMsg);
+        A.prompt = text;
+        A.error = /could not read/.test(e.message) ? e.message : aiErrorText(e);
     } finally {
-        ui.ai.busy = false;
+        A.busy = false;
         renderAi();
     }
 }
 
-function aiApply() {
-    const plan = ui.ai.plan;
-    if (!plan || !plan.actions.length) return;
+function aiApply(id) {
+    const A = ui.ai, m = A.thread.find((x) => x.id === id && x.status === 'pending');
+    if (!m) return;
+    const delN = m.actions.filter((a, i) => m.pick[i] && AI_DELETES.includes(a.type)).length;
+    if (delN && !confirm('This will delete ' + delN + ' thing' + (delN === 1 ? '' : 's') + '. You can undo straight afterwards. Continue?')) return;
     const snapshot = JSON.stringify(state);
-    const results = applyAiActions(state, plan.actions, ui.ai.pick);
+    const results = applyAiActions(state, m.actions, m.pick);
     const okN = results.filter((r) => r.ok).length;
-    if (okN) { ui.ai.undo = snapshot; save(); renderAll(); }
-    ui.ai.results = plan.actions.map((a, i) => ({ label: aiDescribe(a), r: results[i] }));
-    ui.ai.plan = null;
+    m.results = m.actions.map((a, i) => ({ label: aiDescribe(a), r: results[i] }));
+    m.status = 'applied';
+    if (okN) { A.undo = { id: m.id, snapshot }; save(); renderAll(); }
     toast(okN ? 'Gemini: applied ' + okN + ' change' + (okN === 1 ? '' : 's') : 'Nothing was applied');
-    renderAi();
+    renderAi(true);
 }
 
 function aiUndo() {
-    if (!ui.ai.undo) return;
+    const A = ui.ai;
+    if (!A.undo) return;
     if (!confirm('Undo the last Gemini change? Anything you changed after it will also be undone.')) return;
-    state = JSON.parse(ui.ai.undo);
-    ui.ai.undo = null; ui.ai.results = null;
-    save(); renderAll(); renderAi();
+    state = JSON.parse(A.undo.snapshot);
+    const m = A.thread.find((x) => x.id === A.undo.id);
+    if (m) m.status = 'undone';
+    A.undo = null;
+    save(); renderAll(); renderAi(true);
     toast('Undone');
 }
 
-// Voice input: tap the microphone, speak, and the request is sent to Gemini when you stop.
-// (Uses the browser's own speech recognition; on iPhone this is Safari + Siri/Dictation.)
+function aiPreview(m) {
+    const dry = applyAiActions(JSON.parse(JSON.stringify(state)), m.actions, m.pick);
+    const rows = m.actions.map((a, i) => {
+        const r = dry[i], del = AI_DELETES.includes(a.type);
+        const st = !m.pick[i] ? '' : (r.ok ? `<span class="ai-ok">${esc(/capped|new category/.test(r.msg) ? r.msg : 'ready')}</span>` : `<span class="ai-bad">⚠️ ${esc(r.msg)}</span>`);
+        return `<label class="ai-row ${del ? 'ai-del' : ''}"><input type="checkbox" data-ai-pick="${m.id}|${i}" ${m.pick[i] ? 'checked' : ''}>
+            <span class="ai-row-text">${esc(aiDescribe(a))}<br>${st}</span></label>`;
+    }).join('');
+    const n = dry.filter((r) => r.ok).length, d = dry.filter((r, i) => r.ok && AI_DELETES.includes(m.actions[i].type)).length;
+    return { rows, n, d };
+}
+
+function aiMsgHtml(m) {
+    if (m.role === 'user') return `<div class="ai-msg me">${esc(m.text)}</div>`;
+    let h = `<div class="ai-msg bot">${esc(m.text)}</div>`;
+    if (m.status === 'pending') {
+        const p = aiPreview(m);
+        h += `<div class="ai-list">${p.rows}</div><div class="ai-note">Nothing changes until you tap Apply.</div>
+            <button class="btn primary ai-wide ${p.d ? 'ai-danger' : ''}" data-act="aiApply" data-id="${m.id}" ${p.n ? '' : 'disabled'}>Apply ${p.n} change${p.n === 1 ? '' : 's'}${p.d ? ' (' + p.d + ' deletion' + (p.d === 1 ? '' : 's') + ')' : ''}</button>`;
+    } else if (m.status === 'applied') {
+        h += '<div class="ai-list">' + m.results.map((x) => `<div class="ai-row"><span class="ai-row-text">${x.r.ok ? '✅' : (x.r.skipped ? '➖' : '⚠️')} ${esc(x.label)}<br>
+            <span class="${x.r.ok ? 'ai-ok' : 'ai-bad'}">${esc(x.r.msg)}</span></span></div>`).join('') + '</div>';
+        if (ui.ai.undo && ui.ai.undo.id === m.id) h += '<button class="btn ai-wide" data-act="aiUndo">↩︎ Undo these changes</button>';
+    } else if (m.status === 'undone') h += '<div class="ai-note">↩︎ Undone</div>';
+    else if (m.status === 'dismissed') h += '<div class="ai-note">Not applied</div>';
+    return h;
+}
+
+// Voice input: tap the microphone, speak, and the request is sent when you stop talking.
+// (Uses the browser's own speech recognition; on iPhone this is Safari with Dictation turned on.)
 let aiRec = null;
 const aiVoiceOk = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
@@ -2006,7 +2149,7 @@ function aiListen() {
         ui.ai.error = standalone
             ? 'Voice input may not work when the page is opened from the Home Screen. Open it in Safari instead, or tap the microphone on your keyboard.'
             : 'This browser does not offer voice input. Try Safari or Chrome, or tap the microphone on your keyboard.';
-        renderAi(); return;
+        renderAi(true); return;
     }
     if (aiRec) { aiRec.stop(); return; }
     const rec = new SR();
@@ -2034,80 +2177,68 @@ function aiListen() {
         aiRec = null;
         ui.ai.listening = false;
         const text = heard.trim();
-        renderAi();
+        renderAi(true);
         if (text && !ui.ai.error) aiAsk();
     };
     aiRec = rec;
-    Object.assign(ui.ai, { listening: true, error: '', plan: null, results: null, summary: '' });
-    renderAi();
-    try { rec.start(); } catch (e) { aiRec = null; ui.ai.listening = false; ui.ai.error = 'Could not start the microphone. Try again.'; renderAi(); }
+    Object.assign(ui.ai, { listening: true, error: '' });
+    renderAi(true);
+    try { rec.start(); } catch (e) { aiRec = null; ui.ai.listening = false; ui.ai.error = 'Could not start the microphone. Try again.'; renderAi(true); }
 }
 
-function renderAi() {
-    const A = ui.ai, act = A.mode === 'act';
-    const chips = AI_EXAMPLES[A.mode].map((t, i) => `<button class="ai-chip" data-act="aiExample" data-id="${i}">${esc(t)}</button>`).join('');
-    let out = '';
-    if (A.busy) out = '<div class="ai-note">✨ Thinking…</div>';
-    else if (A.error) out = `<div class="ai-err">${esc(A.error)}</div>`;
-    else if (act && A.plan) {
-        const dry = applyAiActions(JSON.parse(JSON.stringify(state)), A.plan.actions, A.pick);
-        const rows = A.plan.actions.map((a, i) => {
-            const r = dry[i];
-            const status = !A.pick[i] ? '' : (r.ok ? `<span class="ai-ok">${esc(r.msg)}</span>` : `<span class="ai-bad">⚠️ ${esc(r.msg)}</span>`);
-            return `<label class="ai-row"><input type="checkbox" data-ai-pick="${i}" ${A.pick[i] ? 'checked' : ''}>
-                <span class="ai-row-text">${esc(aiDescribe(a))}<br>${status}</span></label>`;
-        }).join('');
-        const n = dry.filter((r) => r.ok).length;
-        out = `<div class="ai-reply">${esc(A.plan.reply || '')}</div>`
-            + (A.plan.actions.length
-                ? `<div class="ai-list">${rows}</div><div class="ai-note">Nothing changes until you tap Apply.</div>
-                   <button class="btn primary ai-wide" data-act="aiApply" ${n ? '' : 'disabled'}>Apply ${n} change${n === 1 ? '' : 's'}</button>`
-                : '');
-    } else if (act && A.results) {
-        out = '<div class="ai-list">' + A.results.map((x) => `<div class="ai-row"><span class="ai-row-text">${x.r.ok ? '✅' : (x.r.skipped ? '➖' : '⚠️')} ${esc(x.label)}<br>
-            <span class="${x.r.ok ? 'ai-ok' : 'ai-bad'}">${esc(x.r.msg)}</span></span></div>`).join('') + '</div>'
-            + (A.undo ? '<button class="btn ai-wide" data-act="aiUndo">↩︎ Undo these changes</button>' : '');
-    } else if (!act && A.summary) {
-        out = `<div class="ai-summary">${esc(A.summary)}</div>`;
-    }
-    $('aiBody').innerHTML = `<div class="seg">
-            <button data-act="aiMode" data-id="act" class="${act ? 'active' : ''}">Add or change</button>
-            <button data-act="aiMode" data-id="sum" class="${act ? '' : 'active'}">Summary / ask</button></div>
-        <textarea id="aiPrompt" rows="3" placeholder="${act ? 'e.g. Add a new suitcase called Cabin bag and put the chargers in it' : 'e.g. Summarise my trip readiness'}">${esc(A.prompt)}</textarea>
-        <div class="ai-chips">${chips}</div>
+function renderAi(keepScroll) {
+    const A = ui.ai, empty = !A.thread.length && !A.busy;
+    const prev = $('aiThread') ? $('aiThread').scrollTop : 0;
+    const intro = `<div class="ai-note">Ask for a list or a summary, then add, change or delete things in the same chat. Nothing changes until you tap Apply.</div>
+        <div class="ai-chips">${AI_EXAMPLES.map((t, i) => `<button class="ai-chip" data-act="aiExample" data-id="${i}">${esc(t)}</button>`).join('')}</div>`;
+    $('aiBody').innerHTML = `<div class="ai-head"><h3>✨ Ask Gemini</h3>
+            <button class="btn ai-new" data-act="aiNew" ${A.thread.length ? '' : 'disabled'}>New chat</button></div>
+        <div class="ai-thread" id="aiThread">${empty ? intro : A.thread.map(aiMsgHtml).join('')}
+            ${A.busy ? '<div class="ai-msg bot">✨ Thinking…</div>' : ''}${A.error ? `<div class="ai-err">${esc(A.error)}</div>` : ''}</div>
+        <textarea id="aiPrompt" rows="2" placeholder="e.g. List my tasks in General, then: delete the second one">${esc(A.prompt)}</textarea>
         <div class="dlg-actions"><button class="btn" data-act="aiClose">Close</button><span class="spacer"></span>
             <button class="btn ai-mic ${A.listening ? 'on' : ''} ${aiVoiceOk() ? '' : 'off'}" id="aiMic" data-act="aiMic" aria-label="${A.listening ? 'Stop listening' : 'Speak'}">${A.listening ? '⏹ Listening…' : '🎤'}</button>
-            <button class="btn primary" data-act="aiAsk" ${A.busy ? 'disabled' : ''}>${act ? '✨ Ask Gemini' : '✨ Get answer'}</button></div>
-        <div class="ai-out">${out}</div>
+            <button class="btn primary" data-act="aiAsk" ${A.busy ? 'disabled' : ''}>✨ Ask</button></div>
         <div class="ai-fine">Your checklist text is sent to Google Gemini. Booking numbers are masked. Model: ${esc(window.gemini ? window.gemini.model : ((window.GEMINI_CONFIG || {}).model || ''))} · Voice: ${aiVoiceOk() ? 'available' : 'not available in this browser'}</div>`;
+    const t = $('aiThread');
+    if (t) t.scrollTop = keepScroll ? prev : t.scrollHeight;
 }
 
 function openAi() {
     ui.ai.error = '';
-    renderAi();
     $('aiDialog').showModal();
+    renderAi();
 }
 
 Object.assign(clickActs, {
     aiOpen: () => { openAi(); return true; },
     aiClose: () => {
         if (aiRec) { aiRec.onend = null; aiRec.abort(); aiRec = null; ui.ai.listening = false; }
-        $('aiDialog').close(); ui.ai.undo = null; return true;
+        $('aiDialog').close(); return true;
     },
-    aiMic: () => { aiListen(); return true; },
-    aiMode: (id) => { Object.assign(ui.ai, { mode: id, error: '', plan: null, results: null, summary: '' }); renderAi(); return true; },
-    aiExample: (i) => { ui.ai.prompt = AI_EXAMPLES[ui.ai.mode][Number(i)] || ''; renderAi(); return true; },
+    aiNew: () => {
+        if (aiRec) { aiRec.onend = null; aiRec.abort(); aiRec = null; ui.ai.listening = false; }
+        Object.assign(ui.ai, { thread: [], prompt: '', error: '', undo: null, busy: false }); renderAi(); return true;
+    },
+    aiExample: (i) => { ui.ai.prompt = AI_EXAMPLES[Number(i)] || ''; aiAsk(); return true; },
     aiAsk: () => { aiAsk(); return true; },
-    aiApply: () => { aiApply(); return true; },
-    aiUndo: () => { aiUndo(); return true; }
+    aiApply: (id) => { aiApply(id); return true; },
+    aiUndo: () => { aiUndo(); return true; },
+    aiMic: () => { aiListen(); return true; }
 });
 
 document.addEventListener('input', (e) => { if (e.target.id === 'aiPrompt') ui.ai.prompt = e.target.value; });
+document.addEventListener('keydown', (e) => {
+    if (e.target.id === 'aiPrompt' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); aiAsk(); }
+});
 document.addEventListener('change', (e) => {
-    const i = e.target.dataset && e.target.dataset.aiPick;
-    if (i == null) return;
-    ui.ai.pick[Number(i)] = e.target.checked;
-    renderAi();
+    const key = e.target.dataset && e.target.dataset.aiPick;
+    if (!key) return;
+    const [id, i] = key.split('|');
+    const m = ui.ai.thread.find((x) => x.id === id);
+    if (!m || m.status !== 'pending') return;
+    m.pick[Number(i)] = e.target.checked;
+    renderAi(true);
 });
 
 </script>
@@ -2133,6 +2264,10 @@ $('docForm').addEventListener('submit', saveDocDialog);
 $('taskForm').addEventListener('submit', saveTaskDialog);
 $('catForm').addEventListener('submit', saveCatDialog);
 document.addEventListener('change', (e) => { if (e.target.id === 'taskCat') ui.taskCat = e.target.value; });
+document.addEventListener('change', (e) => {
+    if (e.target.id === 'quickBag') ui.quickBag = e.target.value;
+    if (e.target.id === 'quickPerson') ui.quickPerson = e.target.value;
+});
 $('attachFile').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
