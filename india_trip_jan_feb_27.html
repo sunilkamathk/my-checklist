@@ -187,6 +187,9 @@ tr.done-row .si-name { color: var(--muted); }
 .ai-summary { white-space: pre-wrap; font-size: 15px; line-height: 1.45; background: var(--card2); border-radius: 12px; padding: 12px; }
 .ai-wide { width: 100%; margin-top: 4px; }
 .ai-wide:disabled { opacity: 0.5; }
+.ai-mic { min-width: 52px; font-size: 20px; }
+.ai-mic.on { background: var(--red); color: #fff; font-size: 14px; animation: aiPulse 1.1s ease-in-out infinite; }
+@keyframes aiPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
 .ai-fine { font-size: 11px; color: var(--muted); margin-top: 12px; }
 
 /* Tasks categories */
@@ -1990,6 +1993,49 @@ function aiUndo() {
     toast('Undone');
 }
 
+// Voice input: tap the microphone, speak, and the request is sent to Gemini when you stop.
+// (Uses the browser's own speech recognition; on iPhone this is Safari + Siri/Dictation.)
+let aiRec = null;
+const aiVoiceOk = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+function aiListen() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { ui.ai.error = 'Voice input is not supported in this browser. Use the microphone on your keyboard instead.'; renderAi(); return; }
+    if (aiRec) { aiRec.stop(); return; }
+    const rec = new SR();
+    rec.lang = navigator.language || 'en-US';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let heard = '';
+    rec.onresult = (e) => {
+        let t = '';
+        for (let i = 0; i < e.results.length; i += 1) t += e.results[i][0].transcript;
+        heard = t;
+        ui.ai.prompt = t;
+        const ta = $('aiPrompt');
+        if (ta) ta.value = t;
+    };
+    rec.onerror = (e) => {
+        const code = e && e.error;
+        if (code === 'aborted') return;
+        ui.ai.error = (code === 'not-allowed' || code === 'service-not-allowed')
+            ? 'The microphone or speech recognition is blocked. Allow it for this site in your browser settings (on iPhone, also check Settings > Siri that Dictation is on).'
+            : (code === 'no-speech' ? 'I did not hear anything. Tap the microphone and try again.' : 'Voice input failed (' + code + '). Try again or type instead.');
+    };
+    rec.onend = () => {
+        aiRec = null;
+        ui.ai.listening = false;
+        const text = heard.trim();
+        renderAi();
+        if (text && !ui.ai.error) aiAsk();
+    };
+    aiRec = rec;
+    Object.assign(ui.ai, { listening: true, error: '', plan: null, results: null, summary: '' });
+    renderAi();
+    try { rec.start(); } catch (e) { aiRec = null; ui.ai.listening = false; ui.ai.error = 'Could not start the microphone. Try again.'; renderAi(); }
+}
+
 function renderAi() {
     const A = ui.ai, act = A.mode === 'act';
     const chips = AI_EXAMPLES[A.mode].map((t, i) => `<button class="ai-chip" data-act="aiExample" data-id="${i}">${esc(t)}</button>`).join('');
@@ -2023,6 +2069,7 @@ function renderAi() {
         <textarea id="aiPrompt" rows="3" placeholder="${act ? 'e.g. Add a new suitcase called Cabin bag and put the chargers in it' : 'e.g. Summarise my trip readiness'}">${esc(A.prompt)}</textarea>
         <div class="ai-chips">${chips}</div>
         <div class="dlg-actions"><button class="btn" data-act="aiClose">Close</button><span class="spacer"></span>
+            ${aiVoiceOk() ? `<button class="btn ai-mic ${A.listening ? 'on' : ''}" id="aiMic" data-act="aiMic" aria-label="${A.listening ? 'Stop listening' : 'Speak'}">${A.listening ? '⏹ Listening…' : '🎤'}</button>` : ''}
             <button class="btn primary" data-act="aiAsk" ${A.busy ? 'disabled' : ''}>${act ? '✨ Ask Gemini' : '✨ Get answer'}</button></div>
         <div class="ai-out">${out}</div>
         <div class="ai-fine">Your checklist text is sent to Google Gemini. Booking numbers are masked. Model: ${esc(window.gemini ? window.gemini.model : ((window.GEMINI_CONFIG || {}).model || ''))}</div>`;
@@ -2036,7 +2083,11 @@ function openAi() {
 
 Object.assign(clickActs, {
     aiOpen: () => { openAi(); return true; },
-    aiClose: () => { $('aiDialog').close(); ui.ai.undo = null; return true; },
+    aiClose: () => {
+        if (aiRec) { aiRec.onend = null; aiRec.abort(); aiRec = null; ui.ai.listening = false; }
+        $('aiDialog').close(); ui.ai.undo = null; return true;
+    },
+    aiMic: () => { aiListen(); return true; },
     aiMode: (id) => { Object.assign(ui.ai, { mode: id, error: '', plan: null, results: null, summary: '' }); renderAi(); return true; },
     aiExample: (i) => { ui.ai.prompt = AI_EXAMPLES[ui.ai.mode][Number(i)] || ''; renderAi(); return true; },
     aiAsk: () => { aiAsk(); return true; },
