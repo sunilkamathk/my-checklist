@@ -165,11 +165,32 @@ tr.done-row .si-name { color: var(--muted); }
     border-radius: 26px; border: none; cursor: pointer; font-size: 24px; color: #fff;
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
 .ai-fab:active { transform: scale(0.95); }
-.ai-dialog { width: min(96vw, 560px); max-height: 92vh; overflow-y: auto; padding: 14px; }
-.ai-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.ai-new { min-height: 36px; padding: 0 12px; font-size: 14px; }
-.ai-new:disabled { opacity: 0.4; }
-.ai-thread { overflow-y: auto; max-height: 46vh; padding: 2px 2px 8px; -webkit-overflow-scrolling: touch; }
+.ai-dialog { position: fixed; inset: auto; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); margin: 0;
+    width: min(390px, calc(100vw - 24px)); max-height: min(74vh, 660px); overflow-y: auto; padding: 12px 14px 14px; z-index: 45;
+    border: 1px solid var(--line); box-shadow: 0 14px 44px rgba(0,0,0,0.38); }
+@media (max-width: 600px) {
+    .ai-dialog:not(.float) { left: 8px; right: 8px; width: auto; max-height: 58vh; bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
+.ai-dialog.float { right: auto; bottom: auto; resize: both; min-width: 300px; min-height: 140px; max-width: 96vw; }
+.ai-dialog.float .ai-head { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ai-dialog.min { max-height: none; overflow: hidden; resize: none; min-height: 0; height: auto !important; }
+.ai-dialog.min #aiBody > :not(.ai-head) { display: none; }
+.ai-dialog.min .ai-head { margin-bottom: 0; }
+body.ai-open .ai-fab { display: none; }
+.ai-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ai-head h3 { font-size: 16px; white-space: nowrap; }
+.ai-vcstat { font-size: 12px; font-weight: 600; color: var(--okText); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ai-tools { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; }
+.ai-tool { min-height: 32px; min-width: 32px; padding: 0 9px; font-size: 13px; }
+.ai-tool:disabled { opacity: 0.4; }
+.ai-thread { overflow-y: auto; max-height: max(90px, calc(min(74vh, 660px) - 225px)); padding: 2px 2px 8px; -webkit-overflow-scrolling: touch; }
+@media (max-width: 600px) { .ai-dialog:not(.float) .ai-thread { max-height: max(80px, calc(58vh - 225px)); } }
+@keyframes aiFlash {
+    0%, 65% { box-shadow: 0 0 0 3px #ffb800, 0 0 22px rgba(255, 184, 0, 0.65); background-color: rgba(255, 200, 0, 0.32); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 184, 0, 0); }
+}
+.flash { animation: aiFlash 4s ease-out; }
+.item, .section, .trip-row, .cal-d { scroll-margin-top: 150px; }
 .ai-msg { display: block; width: fit-content; max-width: 92%; margin: 0 0 8px; padding: 9px 12px; border-radius: 16px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ai-msg.me { margin-left: auto; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
 .ai-msg.bot { margin-right: auto; background: var(--card2); color: var(--text); border-bottom-left-radius: 4px; }
@@ -711,7 +732,7 @@ function renderPeople() {
         const shown = all.filter(matches).sort(byName);
         const given = sumQ(all.filter((i) => i.given));
         return section('person' + p.id, '🎁 ' + p.name, sumQ(all), given,
-            shown.map((i) => itemRow(i, true, false, false)).join('') || (all.length ? '' : '<li class="empty">No gifts assigned yet.</li>'));
+            shown.map((i) => itemRow(i, true, false, false)).join('') || (all.length ? '' : '<li class="empty">No gifts assigned yet.</li>'), `data-person="${p.id}"`);
     }).join('');
 }
 
@@ -725,7 +746,7 @@ function docCategories() {
 }
 
 function docRow(d) {
-    return `<li class="item ${d.done ? 'given' : ''}">
+    return `<li class="item ${d.done ? 'given' : ''}" data-doc="${d.id}">
         <label class="chk"><input type="checkbox" data-act="doc" data-id="${d.id}" ${d.done ? 'checked' : ''}>Ready</label>
         <div class="item-main" data-act="editDoc" data-id="${d.id}" title="Tap to edit name, location or category"><div class="item-text"><div class="item-name">${esc(d.name)}</div>
             <div class="item-meta"><span class="tag">📍 ${esc(d.where || 'Not set')}</span></div>${fileRow(d)}</div><span class="chev">›</span></div>
@@ -1091,7 +1112,7 @@ function normUrl(u) {
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
 
 function renderLinks() {
-    const rows = state.links.map((l) => `<li class="item">
+    const rows = state.links.map((l) => `<li class="item" data-link="${l.id}">
         <a class="link-main" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">
             <span class="link-ico">🔗</span>
             <span class="item-text"><span class="item-name">${esc(l.title)}</span>
@@ -1969,20 +1990,22 @@ function applyAiActions(S, actions, pick) {
                     const text = aiStr(a.text, 200);
                     if (!text) return { ok: false, msg: 'no task text' };
                     const c = aiTaskCat(S, a.category);
-                    c.cat.tasks.push({ id: uid(), text, done: false });
-                    return { ok: true, msg: c.created ? 'added (new category ' + c.cat.name + ')' : 'added' };
+                    const nt = { id: uid(), text, done: false };
+                    c.cat.tasks.push(nt);
+                    return { ok: true, msg: c.created ? 'added (new category ' + c.cat.name + ')' : 'added', focus: { tab: 'tasks', cat: c.cat.id, task: nt.id } };
                 }
                 case 'add_task_category': {
                     const name = aiStr(a.name, 60);
                     if (!name) return { ok: false, msg: 'no name' };
                     if (S.taskCats.some((c) => aiNorm(c.name) === aiNorm(name))) return { ok: false, msg: 'already exists' };
-                    S.taskCats.push({ id: uid(), name, tasks: [] });
-                    return { ok: true, msg: 'added' };
+                    const nc = { id: uid(), name, tasks: [] };
+                    S.taskCats.push(nc);
+                    return { ok: true, msg: 'added', focus: { tab: 'tasks', cat: nc.id } };
                 }
                 case 'complete_task': {
                     const r = aiTask(S, a.text, a.category); if (r.err) return { ok: false, msg: r.err };
                     r.task.done = true;
-                    return { ok: true, msg: 'done' };
+                    return { ok: true, msg: 'done', focus: { tab: 'tasks', cat: r.cat.id, task: r.task.id } };
                 }
                 case 'update_task': {
                     const r = aiTask(S, a.text, a.fromCategory); if (r.err) return { ok: false, msg: r.err };
@@ -1996,19 +2019,20 @@ function applyAiActions(S, actions, pick) {
                     if (!newText && !(dest && dest !== r.cat)) return { ok: false, msg: 'nothing to change' };
                     if (newText) r.task.text = newText;
                     if (dest && dest !== r.cat) { r.cat.tasks.splice(r.cat.tasks.indexOf(r.task), 1); dest.tasks.push(r.task); }
-                    return { ok: true, msg: 'updated' };
+                    return { ok: true, msg: 'updated', focus: { tab: 'tasks', cat: (dest || r.cat).id, task: r.task.id } };
                 }
                 case 'delete_task': {
                     const r = aiTask(S, a.text, a.category); if (r.err) return { ok: false, msg: r.err };
                     r.cat.tasks.splice(r.cat.tasks.indexOf(r.task), 1);
-                    return { ok: true, msg: 'deleted' };
+                    return { ok: true, msg: 'deleted', focus: { tab: 'tasks', cat: r.cat.id, del: true } };
                 }
                 case 'add_bag': case 'add_person': {
                     const list = a.type === 'add_bag' ? S.bags : S.people, name = aiStr(a.name, 60);
                     if (!name) return { ok: false, msg: 'no name' };
                     if (list.some((x) => aiNorm(x.name) === aiNorm(name))) return { ok: false, msg: 'already exists' };
-                    list.push({ id: uid(), name });
-                    return { ok: true, msg: 'added' };
+                    const nb = { id: uid(), name };
+                    list.push(nb);
+                    return { ok: true, msg: 'added', focus: a.type === 'add_bag' ? { tab: 'bags', bag: nb.id } : { tab: 'people', person: nb.id } };
                 }
                 case 'add_item': {
                     const name = aiStr(a.name, 120);
@@ -2017,8 +2041,9 @@ function applyAiActions(S, actions, pick) {
                     const p = aiPersonId(S, a.person); if (p.err) return { ok: false, msg: p.err };
                     const raw = Math.round(Number(a.qty) || 1), qty = Math.max(1, Math.min(10, raw));
                     const packed = !!a.packed && !!b.id;
-                    S.items.push({ id: uid(), name, qty, bagId: b.id, personId: p.id, packed, given: false });
-                    return { ok: true, msg: raw > 10 ? 'added (quantity capped at 10)' : 'added' };
+                    const ni = { id: uid(), name, qty, bagId: b.id, personId: p.id, packed, given: false };
+                    S.items.push(ni);
+                    return { ok: true, msg: raw > 10 ? 'added (quantity capped at 10)' : 'added', focus: { tab: 'bags', bag: ni.bagId, item: ni.id } };
                 }
                 case 'update_item': {
                     const it = aiItem(S, a); if (it.err) return { ok: false, msg: it.err };
@@ -2033,14 +2058,14 @@ function applyAiActions(S, actions, pick) {
                         if (id !== it.hit.personId) it.hit.given = false;
                         it.hit.personId = id;
                     }
-                    return { ok: true, msg: 'updated' };
+                    return { ok: true, msg: 'updated', focus: { tab: 'bags', bag: it.hit.bagId, item: it.hit.id } };
                 }
                 case 'move_item': {
                     const it = aiItem(S, a); if (it.err) return { ok: false, msg: it.err };
                     const b = aiBagId(S, a.bag); if (b.err) return { ok: false, msg: b.err };
                     it.hit.bagId = b.id;
                     if (!b.id) { it.hit.packed = false; it.hit.given = false; }
-                    return { ok: true, msg: 'moved' };
+                    return { ok: true, msg: 'moved', focus: { tab: 'bags', bag: it.hit.bagId, item: it.hit.id } };
                 }
                 case 'set_item_packed': {
                     const it = aiItem(S, a); if (it.err) return { ok: false, msg: it.err };
@@ -2048,20 +2073,21 @@ function applyAiActions(S, actions, pick) {
                     if (want && !S.bags.some((x) => x.id === it.hit.bagId)) return { ok: false, msg: 'it is not in a suitcase yet' };
                     it.hit.packed = want;
                     if (!want) it.hit.given = false;
-                    return { ok: true, msg: want ? 'packed' : 'unpacked' };
+                    return { ok: true, msg: want ? 'packed' : 'unpacked', focus: { tab: 'bags', bag: it.hit.bagId, item: it.hit.id } };
                 }
                 case 'delete_item': {
                     const it = aiItem(S, a); if (it.err) return { ok: false, msg: it.err };
                     S.items.splice(S.items.indexOf(it.hit), 1);
-                    return { ok: true, msg: 'deleted' };
+                    return { ok: true, msg: 'deleted', focus: { tab: 'bags', bag: it.hit.bagId, del: true } };
                 }
                 case 'add_trip_stop': {
                     const place = aiStr(a.place, 80), from = aiStr(a.from, 10), to = aiStr(a.to, 10) || from;
                     if (!place) return { ok: false, msg: 'no place' };
                     if (!aiDateOk(from) || !aiDateOk(to)) return { ok: false, msg: 'dates must be YYYY-MM-DD' };
                     if (to < from) return { ok: false, msg: 'end date is before start date' };
-                    S.trip.push({ id: uid(), place, from, to, note: aiStr(a.note, 300) });
-                    return { ok: true, msg: 'added' };
+                    const ns = { id: uid(), place, from, to, note: aiStr(a.note, 300) };
+                    S.trip.push(ns);
+                    return { ok: true, msg: 'added', focus: { tab: 'trip', stop: ns.id, day: from } };
                 }
                 case 'delete_trip_stop': {
                     let list = S.trip;
@@ -2069,33 +2095,35 @@ function applyAiActions(S, actions, pick) {
                     const r = aiFind(list, a.place, 'place');
                     if (!r.hit) return { ok: false, msg: r.many ? 'matches ' + r.many.length + ' stops, so do this one by hand' : 'no such trip stop' };
                     S.trip.splice(S.trip.indexOf(r.hit), 1);
-                    return { ok: true, msg: 'deleted' };
+                    return { ok: true, msg: 'deleted', focus: { tab: 'trip', day: r.hit.from, del: true } };
                 }
                 case 'add_document': {
                     const name = aiStr(a.name, 160);
                     if (!name) return { ok: false, msg: 'no name' };
-                    S.docs.push({ id: uid(), name, where: aiStr(a.where, 80), category: aiStr(a.category, 60), done: false });
-                    return { ok: true, msg: 'added' };
+                    const nd = { id: uid(), name, where: aiStr(a.where, 80), category: aiStr(a.category, 60), done: false };
+                    S.docs.push(nd);
+                    return { ok: true, msg: 'added', focus: { tab: 'docs', doc: nd.id } };
                 }
                 case 'delete_document': {
                     const r = aiFind(S.docs, a.name);
                     if (!r.hit) return { ok: false, msg: r.many ? 'matches ' + r.many.length + ' documents, so do this one by hand' : 'no such document' };
                     if ((r.hit.files || []).length) return { ok: false, msg: 'it has attached files: delete it in the Docs tab' };
                     S.docs.splice(S.docs.indexOf(r.hit), 1);
-                    return { ok: true, msg: 'deleted' };
+                    return { ok: true, msg: 'deleted', focus: { tab: 'docs', del: true } };
                 }
                 case 'add_link': {
                     const title = aiStr(a.name || a.text, 120), url = normUrl(a.url);
                     if (!title) return { ok: false, msg: 'no title' };
                     if (!url) return { ok: false, msg: 'not a valid web address' };
-                    S.links.push({ id: uid(), title, url, note: aiStr(a.note, 200) });
-                    return { ok: true, msg: 'added' };
+                    const nl = { id: uid(), title, url, note: aiStr(a.note, 200) };
+                    S.links.push(nl);
+                    return { ok: true, msg: 'added', focus: { tab: 'docs', view: 'links', link: nl.id } };
                 }
                 case 'delete_link': {
                     const r = aiFind(S.links, a.name, 'title');
                     if (!r.hit) return { ok: false, msg: r.many ? 'matches ' + r.many.length + ' links, so do this one by hand' : 'no such link' };
                     S.links.splice(S.links.indexOf(r.hit), 1);
-                    return { ok: true, msg: 'deleted' };
+                    return { ok: true, msg: 'deleted', focus: { tab: 'docs', view: 'links', del: true } };
                 }
                 default: return { ok: false, msg: 'unknown action' };
             }
@@ -2176,6 +2204,7 @@ async function aiAsk() {
             text: plan.reply || (plan.actions.length ? 'Here is what I propose.' : 'Done.')
         };
         A.thread.push(result);
+        if (A.min && !(A.vc && A.vc.on)) A.min = false;
     } catch (e) {
         A.thread = A.thread.filter((m) => m !== userMsg);
         A.prompt = text;
@@ -2197,10 +2226,84 @@ function aiApply(id, skipConfirm) {
     const okN = results.filter((r) => r.ok).length;
     m.results = m.actions.map((a, i) => ({ label: aiDescribe(a), r: results[i] }));
     m.status = 'applied';
-    if (okN) { A.undo = { id: m.id, snapshot }; save(); renderAll(); }
+    if (okN) {
+        A.undo = { id: m.id, snapshot }; save();
+        const f = aiPickFocus(results);
+        if (f) aiGoto(f); else renderAll();
+        if (window.innerWidth <= 600) A.min = true;
+    }
     toast(okN ? 'Gemini: applied ' + okN + ' change' + (okN === 1 ? '' : 's') : 'Nothing was applied');
     renderAi(true);
     return { ok: okN, bad: results.filter((r) => !r.ok && !r.skipped).length };
+}
+
+// ---------- After a change: jump to it in the main area and highlight it ----------
+function aiPickFocus(results) {
+    const fs = results.filter((r) => r.ok && r.focus).map((r) => r.focus);
+    if (!fs.length) return null;
+    const adds = fs.filter((f) => !f.del);
+    return (adds.length ? adds : fs).pop();
+}
+
+function aiFocusEls(f) {
+    const q = (s) => document.querySelector(s), out = [];
+    if (f.tab === 'tasks') out.push(f.task ? q('li.item[data-task="1"][data-id="' + f.task + '"]') : (f.cat ? q('.section[data-cat="' + f.cat + '"]') : null));
+    else if (f.tab === 'bags') out.push(f.item ? q('li.item[data-id="' + f.item + '"]') : (f.bag !== undefined ? q('.section[data-bag="' + f.bag + '"]') : null));
+    else if (f.tab === 'people') out.push(f.person ? q('.section[data-person="' + f.person + '"]') : null);
+    else if (f.tab === 'trip') { out.push(f.day ? q('.cal-d[data-id="' + f.day + '"]') : null); if (f.stop) out.push(q('.trip-row[data-id="' + f.stop + '"]')); }
+    else if (f.tab === 'docs') out.push(f.doc ? q('li[data-doc="' + f.doc + '"]') : (f.link ? q('li[data-link="' + f.link + '"]') : null));
+    return out.filter(Boolean);
+}
+
+function aiGoto(f) {
+    if (!f) return;
+    ui.q = ''; ui.filter = 'all';
+    if ($('q')) $('q').value = '';
+    if ($('filter')) $('filter').value = 'all';
+    ui.tab = f.tab;
+    if (f.tab === 'tasks' && f.cat) ui.collapsed['tcat' + f.cat] = false;
+    if (f.tab === 'bags' && f.bag !== undefined) ui.collapsed['bag' + f.bag] = false;
+    if (f.tab === 'people' && f.person) ui.collapsed['person' + f.person] = false;
+    if (f.tab === 'trip' && f.day) { ui.calMonth = f.day.slice(0, 7); ui.calDay = f.day; }
+    if (f.tab === 'docs') {
+        ui.docsView = f.view === 'links' ? 'links' : 'docs';
+        const d = f.doc && state.docs.find((x) => x.id === f.doc);
+        if (d) ui.collapsed['doccat' + docCatName(d)] = false;
+    }
+    renderAll();
+    const els = aiFocusEls(f);
+    if (!els.length) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    els.forEach((el) => { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 4200); });
+    els[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ---------- Chat panel: docked at the bottom right by default, or floating (drag it anywhere) ----------
+function aiLoadPanel() {
+    try {
+        const p = JSON.parse(localStorage.getItem('aiPanel'));
+        if (p && (p.mode === 'dock' || p.mode === 'float')) return { mode: p.mode, pos: p.pos && isFinite(p.pos.x) && isFinite(p.pos.y) ? p.pos : null, min: false };
+    } catch (e) { /* use defaults */ }
+    return { mode: 'dock', pos: null, min: false };
+}
+
+function aiSavePanel() {
+    try { localStorage.setItem('aiPanel', JSON.stringify({ mode: ui.ai.mode, pos: ui.ai.pos })); } catch (e) { /* ignore */ }
+}
+
+function aiLayout() {
+    const dlg = $('aiDialog'), A = ui.ai, fl = A.mode === 'float';
+    dlg.classList.toggle('float', fl);
+    dlg.classList.toggle('min', !!A.min);
+    if (fl) {
+        if (!A.pos) { const r = dlg.getBoundingClientRect(); A.pos = { x: Math.max(8, r.left), y: Math.max(8, r.top) }; }
+        const w = dlg.offsetWidth || 340;
+        dlg.style.left = Math.max(0, Math.min(window.innerWidth - Math.min(w, 140), A.pos.x)) + 'px';
+        dlg.style.top = Math.max(0, Math.min(window.innerHeight - 56, A.pos.y)) + 'px';
+        dlg.style.right = 'auto'; dlg.style.bottom = 'auto';
+    } else {
+        ['left', 'top', 'right', 'bottom', 'width', 'height'].forEach((k) => { dlg.style[k] = ''; });
+    }
+    document.body.classList.toggle('ai-open', dlg.open);
 }
 
 function aiUndo(skipConfirm) {
@@ -2467,8 +2570,13 @@ function renderAi(keepScroll) {
     const prev = $('aiThread') ? $('aiThread').scrollTop : 0;
     const intro = `<div class="ai-note">Ask for a list or a summary, then add, change or delete things in the same chat. Nothing changes until you tap Apply.</div>
         <div class="ai-chips">${AI_EXAMPLES.map((t, i) => `<button class="ai-chip" data-act="aiExample" data-id="${i}">${esc(t)}</button>`).join('')}</div>`;
-    $('aiBody').innerHTML = `<div class="ai-head"><h3>✨ Ask Gemini</h3>
-            <button class="btn ai-new" data-act="aiNew" ${A.thread.length ? '' : 'disabled'}>New chat</button></div>
+    const fl = A.mode === 'float';
+    $('aiBody').innerHTML = `<div class="ai-head"><h3>✨ Gemini</h3>${vcOn ? `<span class="ai-vcstat">🎧 ${vcLabel}</span>` : ''}
+            <span class="ai-tools">
+                <button class="btn ai-tool" data-act="aiNew" ${A.thread.length ? '' : 'disabled'} title="Start a new chat">New</button>
+                <button class="btn ai-tool" data-act="aiFloat" title="${fl ? 'Dock it back to the bottom right' : 'Float it: drag it anywhere'}">${fl ? 'Dock' : 'Float'}</button>
+                <button class="btn ai-tool" data-act="aiMin" aria-label="${A.min ? 'Expand' : 'Minimize'}" title="${A.min ? 'Expand' : 'Minimize'}">${A.min ? '▢' : '–'}</button>
+                <button class="btn ai-tool" data-act="aiClose" aria-label="Close" title="Close">✕</button></span></div>
         <div class="ai-thread" id="aiThread">${empty ? intro : A.thread.map(aiMsgHtml).join('')}
             ${A.busy ? '<div class="ai-msg bot">✨ Thinking…</div>' : ''}${A.error ? `<div class="ai-err">${esc(A.error)}</div>` : ''}</div>
         ${vcOn ? `<div class="ai-vc ${esc((A.vc && A.vc.phase) || '')}"><span>🎧 Voice chat: ${vcLabel}</span><button class="btn" data-act="aiVoice">Stop</button></div>` : ''}
@@ -2480,11 +2588,13 @@ function renderAi(keepScroll) {
         <div class="ai-fine">Your checklist text is sent to Google Gemini. Booking numbers are masked. Model: ${esc(window.gemini ? window.gemini.model : ((window.GEMINI_CONFIG || {}).model || ''))} · Voice: ${aiVoiceOk() ? 'available' : 'not available in this browser'} · 🎧 voice chat: ${aiVoiceOk() && aiSpeechOk() ? 'available' : 'not available'}</div>`;
     const t = $('aiThread');
     if (t) t.scrollTop = keepScroll ? prev : t.scrollHeight;
+    aiLayout();
 }
 
 function openAi() {
     ui.ai.error = '';
-    $('aiDialog').showModal();
+    ui.ai.min = false;
+    $('aiDialog').show();
     renderAi();
 }
 
@@ -2494,8 +2604,15 @@ Object.assign(clickActs, {
         if (aiRec) { aiRec.onend = null; aiRec.abort(); aiRec = null; ui.ai.listening = false; }
         if (ui.ai.vc && ui.ai.vc.on) vcEnd('');
         aiSpeakStop();
-        $('aiDialog').close(); return true;
+        $('aiDialog').close(); aiLayout(); return true;
     },
+    aiFloat: () => {
+        const A = ui.ai, dlg = $('aiDialog');
+        if (A.mode === 'float') A.mode = 'dock';
+        else { const r = dlg.getBoundingClientRect(); A.pos = { x: Math.max(8, r.left), y: Math.max(8, r.top) }; A.mode = 'float'; }
+        aiSavePanel(); renderAi(true); return true;
+    },
+    aiMin: () => { ui.ai.min = !ui.ai.min; renderAi(true); return true; },
     aiNew: () => {
         if (aiRec) { aiRec.onend = null; aiRec.abort(); aiRec = null; ui.ai.listening = false; }
         if (ui.ai.vc && ui.ai.vc.on) vcEnd('');
@@ -2511,6 +2628,18 @@ Object.assign(clickActs, {
 });
 
 document.addEventListener('input', (e) => { if (e.target.id === 'aiPrompt') ui.ai.prompt = e.target.value; });
+Object.assign(ui.ai, aiLoadPanel());
+// Drag the floating chat by its title bar.
+document.addEventListener('pointerdown', (e) => {
+    const head = e.target.closest && e.target.closest('.ai-head');
+    if (!head || ui.ai.mode !== 'float' || e.target.closest('button')) return;
+    const dlg = $('aiDialog'), r = dlg.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    e.preventDefault();
+    const move = (ev) => { ui.ai.pos = { x: ev.clientX - dx, y: ev.clientY - dy }; aiLayout(); };
+    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); aiSavePanel(); };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+});
 document.addEventListener('keydown', (e) => {
     if (e.target.id === 'aiPrompt' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); aiAsk(); }
 });
