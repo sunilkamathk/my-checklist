@@ -197,6 +197,13 @@ tr.done-row .si-name { color: var(--muted); }
 .ai-wide { width: 100%; margin-top: 4px; }
 .ai-wide:disabled { opacity: 0.5; }
 .ai-mic { min-width: 52px; font-size: 20px; }
+.ai-vcbtn { min-width: 52px; font-size: 20px; }
+.ai-vcbtn.off { opacity: 0.55; }
+.ai-vcbtn.on { background: var(--red); color: #fff; }
+.ai-vc { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 8px 12px;
+    border-radius: 12px; background: var(--okBg); color: var(--okText); font-size: 14px; font-weight: 600; }
+.ai-vc.listening { animation: aiPulse 1.1s ease-in-out infinite; }
+.ai-vc .btn { min-height: 34px; padding: 0 12px; font-size: 13px; }
 .ai-mic.off { opacity: 0.55; }
 .ai-mic.on { background: var(--red); color: #fff; font-size: 14px; animation: aiPulse 1.1s ease-in-out infinite; }
 @keyframes aiPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
@@ -1739,9 +1746,9 @@ Action types and fields:
 - add_link: name (title), url, note
 - delete_link: name (title)
 Rules:
-1. Use the exact suitcase, person, category, task and item names from the Context.
+1. Use the exact suitcase, person, category, task and item names from the Context. Requests are often dictated by voice, so names may be misheard or misspelled (for example "Motion" or "Bushan" for "Bhushan", or "American Tourist black bag" for a suitcase whose name contains "American Tourister" and "Black"). Map them to the existing person or suitcase that sounds most similar or best fits the context (existing items and tasks often mention the person), and say the mapping in "reply", for example: I took Motion to mean Bhushan.
 2. Several items can share a name. Use person and fromBag to pick one. If it is still unclear, propose nothing and ask which one in "reply".
-3. To use a new suitcase or person, add it first with add_bag or add_person, then refer to the new name.
+3. Only use add_bag or add_person when the user clearly asks for a NEW suitcase or person. Never suggest a new person or suitcase just because a name does not match exactly. If you cannot match a name with reasonable confidence, propose nothing and ask which one they meant, naming the 2 or 3 closest existing ones. When a new one is requested, add it first, then refer to the new name.
 4. Words like "the second one", "that task" or "those" refer to the lists in the conversation so far.
 5. Only delete what the user clearly asked to delete, and nothing else. You cannot delete or rename suitcases, people or task categories: tell the user to do that in the app.
 6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.`;
@@ -1774,18 +1781,111 @@ function aiFind(list, name, key) {
     return { err: 'not found' };
 }
 
+// ---------- Sound-alike matching for names heard by voice ("Motion" -> "Bhushan", "American Tourist black bag" -> a suitcase) ----------
+const AI_STOP = new Set(['the', 'a', 'an', 'my', 'our', 'luggage', 'case', 'with', 'and', 'of',
+    'kg', 'kgs', 'kilo', 'kilos', 'parents', 'parent', 'for', 'in', 'to', 'one', 'that', 'this']);
+function aiLev(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i += 1) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j += 1) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+    }
+    return prev[b.length];
+}
+// Rough "how it sounds" key: Motion -> masan, Bhushan -> basan, Sudir/Sudhir -> sadar.
+const aiSound = (s) => aiNorm(s).replace(/[^a-z]/g, '').replace(/tion|sion|tian|cian/g, 'shun').replace(/ph/g, 'f').replace(/ck|q/g, 'k')
+    .replace(/([bcdfgjklmnpqrstvwxz])h/g, '$1').replace(/[aeiouy]+/g, 'a').replace(/(.)\1+/g, '$1');
+const aiTokens = (s) => aiNorm(s).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((t) => t && !AI_STOP.has(t));
+function aiTokMatch(a, b) {
+    if (a === b) return true;
+    if (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a))) return true;
+    const m = Math.min(a.length, b.length);
+    return m >= 4 && aiLev(a, b) <= (m >= 6 ? 2 : 1);
+}
+
+// How far a spoken name is from a person's name, by sound. Returns { d, ok }:
+// d = edits needed between the two sound keys; ok = close enough to trust (short names must sound identical).
+function aiPersonScore(p, said) {
+    const sw = aiTokens(said), pw = aiTokens(p.name);
+    const pairs = [[p.name, said]];
+    pw.forEach((a) => sw.forEach((b) => pairs.push([a, b])));
+    let best = { d: 99, ok: false, n: 0 };
+    pairs.forEach(([x, y], idx) => {
+        const a = aiSound(x), b = aiSound(y), n = Math.min(a.length, b.length);
+        if (n < 3 || (idx > 0 && n < 4)) return;
+        const d = aiLev(a, b), ok = d === 0 || (d <= 1 && n >= 5) || (d <= 2 && n >= 8);
+        if (d < best.d || (d === best.d && ok && !best.ok)) best = { d, ok, n };
+    });
+    return best;
+}
+
+function aiBagScore(b, said) {
+    const want = aiTokens(said), have = aiTokens(b.name);
+    if (!want.length) return 0;
+    return want.filter((w) => have.some((h) => aiTokMatch(w, h))).length;
+}
+
+// Returns { hit, close: [names] }. Only returns a hit when one candidate is clearly the best.
+function aiFuzzyPerson(S, said) {
+    const ranked = S.people.map((p) => ({ p, s: aiPersonScore(p, said) })).sort((x, y) => x.s.d - y.s.d);
+    const close = ranked.filter((x) => x.s.d <= 3).slice(0, 3).map((x) => x.p.name);
+    const top = ranked[0];
+    if (top && top.s.ok && (ranked.length === 1 || ranked[1].s.d > top.s.d)) return { hit: top.p, close };
+    return { close };
+}
+
+function aiFuzzyBag(S, said) {
+    const want = aiTokens(said).length;
+    const ranked = S.bags.map((b) => ({ b, s: aiBagScore(b, said) })).sort((x, y) => y.s - x.s);
+    const close = ranked.filter((x) => x.s > 0).slice(0, 3).map((x) => x.b.name);
+    if (ranked.length && ranked[0].s >= Math.min(2, want) && ranked[0].s >= Math.ceil(want * 0.6) && (ranked.length === 1 || ranked[0].s > ranked[1].s)) return { hit: ranked[0].b, close };
+    return { close };
+}
+
+const aiDidYouMean = (close) => (close.length ? ' Did you mean ' + close.slice(0, 3).join(', or ') + '?' : '');
+
+// Before showing a proposal, swap misheard suitcase / person names for the real ones and remember what was heard.
+function aiResolveNames(S, actions) {
+    const newBags = actions.filter((a) => a.type === 'add_bag').map((a) => aiNorm(a.name));
+    const newPeople = actions.filter((a) => a.type === 'add_person').map((a) => aiNorm(a.name));
+    const known = (list, v) => list.some((x) => aiNorm(x.name) === aiNorm(v)) || aiFind(list, v).hit;
+    return actions.map((a0) => {
+        const a = Object.assign({}, a0), heard = {};
+        ['bag', 'fromBag'].forEach((k) => {
+            const v = a[k];
+            if (!aiNorm(v) || AI_POOL.includes(aiNorm(v)) || newBags.includes(aiNorm(v)) || known(S.bags, v)) return;
+            const f = aiFuzzyBag(S, v);
+            if (f.hit) { heard[k] = v; a[k] = f.hit.name; }
+        });
+        ['person', 'giftFor'].forEach((k) => {
+            const v = a[k];
+            if (!aiNorm(v) || (k === 'giftFor' && AI_NOGIFT.includes(aiNorm(v))) || newPeople.includes(aiNorm(v)) || known(S.people, v)) return;
+            const f = aiFuzzyPerson(S, v);
+            if (f.hit) { heard[k] = v; a[k] = f.hit.name; }
+        });
+        if (Object.keys(heard).length) a._heard = heard;
+        return a;
+    });
+}
+
 function aiBagId(S, name) {
     if (AI_POOL.includes(aiNorm(name))) return { id: '' };
     const r = aiFind(S.bags, name);
     if (r.hit) return { id: r.hit.id };
-    return { err: r.many ? 'more than one suitcase matches "' + name + '"' : 'no suitcase called "' + name + '"' };
+    if (r.many) return { err: 'more than one suitcase matches "' + name + '".' + aiDidYouMean(r.many.map((b) => b.name)) };
+    return { err: 'no suitcase called "' + name + '".' + aiDidYouMean(aiFuzzyBag(S, name).close) };
 }
 
 function aiPersonId(S, name) {
     if (!aiNorm(name)) return { id: '' };
     const r = aiFind(S.people, name);
     if (r.hit) return { id: r.hit.id };
-    return { err: r.many ? 'more than one person matches "' + name + '"' : 'no person called "' + name + '" (add them first)' };
+    if (r.many) return { err: 'more than one person matches "' + name + '".' + aiDidYouMean(r.many.map((p) => p.name)) };
+    return { err: 'no person called "' + name + '".' + aiDidYouMean(aiFuzzyPerson(S, name).close) };
 }
 
 function aiItem(S, a) {
@@ -1826,6 +1926,11 @@ function aiTaskCat(S, name) {
 }
 
 function aiDescribe(a) {
+    const h = a._heard ? ' (heard ' + Object.values(a._heard).map((v) => '“' + aiStr(v, 40) + '”').join(', ') + ')' : '';
+    return aiDescribeBase(a) + h;
+}
+
+function aiDescribeBase(a) {
     const q = (s) => '“' + aiStr(s, 80) + '”';
     const bag = (b) => (AI_POOL.includes(aiNorm(b)) ? 'Not in a suitcase yet' : aiStr(b, 60));
     const where = (a.person ? ' · for ' + aiStr(a.person, 40) : '') + (aiNorm(a.fromBag) ? ' · in ' + bag(a.fromBag) : '');
@@ -2042,11 +2147,11 @@ function aiErrorText(e) {
 
 async function aiAsk() {
     const A = ui.ai, text = aiStr(A.prompt, 2000);
-    if (!text) { A.error = 'Type or say what you want first.'; renderAi(true); return; }
-    if (A.busy) return;
+    if (!text) { A.error = 'Type or say what you want first.'; renderAi(true); return null; }
+    if (A.busy) return null;
     if (!window.gemini) {
         A.error = window.cloud ? 'Gemini is still starting. Try again in a moment.' : 'Sign in with Google first (bar at the top).';
-        renderAi(true); return;
+        renderAi(true); return null;
     }
     A.thread.forEach((m) => { if (m.role === 'ai' && m.status === 'pending') m.status = 'dismissed'; });
     const history = A.thread.slice(-8).map((m) => (m.role === 'user' ? 'User: ' : 'Assistant: ') + m.text
@@ -2054,20 +2159,23 @@ async function aiAsk() {
     const userMsg = { id: uid(), role: 'user', text };
     A.thread.push(userMsg);
     A.prompt = ''; A.busy = true; A.error = '';
+    let result = null;
     renderAi();
     try {
-        const prompt = 'Context (current data):\n' + JSON.stringify(aiContext()) + '\n\nConversation so far:\n' + (history || '(none)') + '\n\nUser request:\n' + text;
+        const prompt = 'Context (current data):\n' + JSON.stringify(aiContext()) + '\n\nConversation so far:\n' + (history || '(none)') + '\n\nUser request:\n' + text + (A.vc && A.vc.on ? '\n\n(This is a spoken conversation. Keep the reply short and natural, with no symbols. For lists give at most 8 entries.)' : '');
         const raw = await Promise.race([
             window.gemini.generate({ system: AI_SYSTEM, json: true, schema: AI_SCHEMA, prompt }),
             new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))
         ]);
         let plan;
         try { plan = aiParsePlan(raw); } catch (e) { throw new Error('Gemini sent an answer the app could not read. Try rephrasing.'); }
-        A.thread.push({
+        plan.actions = aiResolveNames(state, plan.actions);
+        result = {
             id: uid(), role: 'ai', actions: plan.actions, pick: plan.actions.map(() => true),
             status: plan.actions.length ? 'pending' : 'info',
             text: plan.reply || (plan.actions.length ? 'Here is what I propose.' : 'Done.')
-        });
+        };
+        A.thread.push(result);
     } catch (e) {
         A.thread = A.thread.filter((m) => m !== userMsg);
         A.prompt = text;
@@ -2076,13 +2184,14 @@ async function aiAsk() {
         A.busy = false;
         renderAi();
     }
+    return result;
 }
 
-function aiApply(id) {
+function aiApply(id, skipConfirm) {
     const A = ui.ai, m = A.thread.find((x) => x.id === id && x.status === 'pending');
-    if (!m) return;
+    if (!m) return null;
     const delN = m.actions.filter((a, i) => m.pick[i] && AI_DELETES.includes(a.type)).length;
-    if (delN && !confirm('This will delete ' + delN + ' thing' + (delN === 1 ? '' : 's') + '. You can undo straight afterwards. Continue?')) return;
+    if (delN && !skipConfirm && !confirm('This will delete ' + delN + ' thing' + (delN === 1 ? '' : 's') + '. You can undo straight afterwards. Continue?')) return null;
     const snapshot = JSON.stringify(state);
     const results = applyAiActions(state, m.actions, m.pick);
     const okN = results.filter((r) => r.ok).length;
@@ -2091,18 +2200,20 @@ function aiApply(id) {
     if (okN) { A.undo = { id: m.id, snapshot }; save(); renderAll(); }
     toast(okN ? 'Gemini: applied ' + okN + ' change' + (okN === 1 ? '' : 's') : 'Nothing was applied');
     renderAi(true);
+    return { ok: okN, bad: results.filter((r) => !r.ok && !r.skipped).length };
 }
 
-function aiUndo() {
+function aiUndo(skipConfirm) {
     const A = ui.ai;
-    if (!A.undo) return;
-    if (!confirm('Undo the last Gemini change? Anything you changed after it will also be undone.')) return;
+    if (!A.undo) return false;
+    if (!skipConfirm && !confirm('Undo the last Gemini change? Anything you changed after it will also be undone.')) return false;
     state = JSON.parse(A.undo.snapshot);
     const m = A.thread.find((x) => x.id === A.undo.id);
     if (m) m.status = 'undone';
     A.undo = null;
     save(); renderAll(); renderAi(true);
     toast('Undone');
+    return true;
 }
 
 function aiPreview(m) {
@@ -2182,8 +2293,177 @@ function aiListen() {
     try { rec.start(); } catch (e) { aiRec = null; ui.ai.listening = false; ui.ai.error = 'Could not start the microphone. Try again.'; renderAi(true); }
 }
 
+// ---------- Voice chat: hands-free conversation (you speak, it answers aloud, then waits for you) ----------
+// Changes are never applied silently: it reads the proposal back and waits for "apply" or "cancel".
+// Anything that deletes needs you to say "yes delete". Say "undo" to undo, and "goodbye" to stop.
+const aiSpeechOk = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+const aiWords = (s) => aiNorm(s).replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const aiPlain = (s) => String(s || '')
+    .replace(/[\u{1F000}-\u{1FFFF}☀-➿←-⇿️‍]/gu, '')
+    .replace(/[“”"[\]]/g, '').replace(/→/g, ' to ').replace(/[•·]/g, ', ').replace(/\s+/g, ' ').trim();
+
+function aiSpeak(text) {
+    return new Promise((resolve) => {
+        const synth = window.speechSynthesis, t = String(text || '').trim();
+        if (!synth || !window.SpeechSynthesisUtterance || !t) { resolve(); return; }
+        try { synth.cancel(); } catch (e) { /* ignore */ }
+        const u = new window.SpeechSynthesisUtterance(t);
+        u.lang = navigator.language || 'en-US';
+        let done = false, timer = null;
+        const fin = () => { if (done) return; done = true; clearTimeout(timer); resolve(); };
+        u.onend = fin; u.onerror = fin;
+        timer = setTimeout(fin, Math.min(90000, 4000 + t.length * 90));
+        try { synth.speak(u); } catch (e) { fin(); }
+    });
+}
+
+function aiSpeakStop() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+
+// Listens for one spoken request. Resolves { text } when you stop talking, or { silent: true } if you say nothing.
+function aiListenOnce() {
+    return new Promise((resolve) => {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { resolve({ error: 'unsupported' }); return; }
+        const rec = new SR();
+        rec.lang = navigator.language || 'en-US';
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+        let heard = '', done = false, timer = null;
+        const finish = (res) => {
+            if (done) return;
+            done = true; clearTimeout(timer);
+            if (aiRec === rec) aiRec = null;
+            try { rec.onend = null; rec.abort(); } catch (e) { /* ignore */ }
+            resolve(res);
+        };
+        const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => (heard ? arm(6000) : finish({ text: '', silent: true })), ms); };
+        rec.onresult = (e) => {
+            let t = '';
+            for (let i = 0; i < e.results.length; i += 1) t += e.results[i][0].transcript;
+            heard = t;
+            ui.ai.prompt = t;
+            const ta = $('aiPrompt');
+            if (ta) ta.value = t;
+        };
+        rec.onerror = (e) => {
+            const c = e && e.error;
+            if (c === 'no-speech') finish({ text: '', silent: true });
+            else if (c === 'aborted') finish({ text: heard.trim(), aborted: true });
+            else finish({ error: c || 'error' });
+        };
+        rec.onend = () => finish({ text: heard.trim(), silent: !heard.trim() });
+        aiRec = rec;
+        try { rec.start(); arm(12000); } catch (e) { finish({ error: 'start-failed' }); }
+    });
+}
+
+function vcIntent(said) {
+    const w = aiWords(said), n = w ? w.split(' ').length : 0;
+    if (!n) return null;
+    const no = /^(no|nope|cancel|never mind|nevermind|stop|skip|don't|do not|leave it|forget it)\b/.test(w);
+    const yes = /^(yes|yeah|yep|yup|sure|ok|okay|apply|confirm|go ahead|do it|please do|correct|that is right|sounds good|looks good)\b/.test(w);
+    if (no && n <= 6) return 'cancel';
+    if (n <= 6 && /\bdelete\b/.test(w)) return 'confirmdelete';
+    if (yes && n <= 5) return 'apply';
+    return null;
+}
+
+function vcSpeakReply(text) {
+    let lines = String(text || '').split(/\n+/).map(aiPlain).filter(Boolean), more = 0;
+    if (lines.length > 9) { more = lines.length - 8; lines = lines.slice(0, 8); }
+    let out = lines.join('. ').replace(/([.,])\s*([.,])/g, '$1');
+    if (out.length > 800) out = out.slice(0, 800).replace(/[^.]*$/, '');
+    if (more) out += '. And ' + more + ' more on the screen.';
+    return out;
+}
+
+function vcProposalText(m) {
+    const dry = applyAiActions(JSON.parse(JSON.stringify(state)), m.actions, m.pick);
+    const rows = m.actions.map((a, i) => ({ a, r: dry[i] }));
+    const good = rows.filter((x) => x.r.ok), bad = rows.filter((x) => !x.r.ok && !x.r.skipped);
+    const del = good.filter((x) => AI_DELETES.includes(x.a.type)).length;
+    let t = vcSpeakReply(m.text);
+    if (good.length) {
+        t += ' I will: ' + good.slice(0, 5).map((x) => aiPlain(aiDescribe(x.a))).join('. Then, ') + (good.length > 5 ? '. Plus ' + (good.length - 5) + ' more.' : '.');
+        t += del ? ' This deletes ' + del + ' thing' + (del === 1 ? '' : 's') + '. Say yes delete to confirm, or cancel.' : ' Say apply, or cancel.';
+    }
+    if (bad.length) t += ' I could not do ' + bad.length + ': ' + aiPlain(bad[0].r.msg) + '.';
+    if (!good.length) t += ' Nothing can be applied. Tell me more, or say cancel.';
+    return t;
+}
+
+function vcPhase(p) { if (ui.ai.vc) { ui.ai.vc.phase = p; renderAi(true); } }
+
+async function vcEnd(msg) {
+    const A = ui.ai;
+    if (aiRec) { try { aiRec.onend = null; aiRec.abort(); } catch (e) { /* ignore */ } aiRec = null; }
+    aiSpeakStop();
+    A.vc = { on: false, phase: '', run: (A.vc ? A.vc.run : 0) + 1 };
+    A.listening = false;
+    renderAi(true);
+    if (msg) await aiSpeak(msg);
+}
+
+async function vcStart() {
+    const A = ui.ai;
+    if (A.vc && A.vc.on) { await vcEnd(''); return; }
+    if (!aiVoiceOk() || !aiSpeechOk()) { A.error = 'Voice chat needs both speech recognition and spoken replies. Try Safari or Chrome.'; renderAi(true); return; }
+    if (!window.gemini) { A.error = window.cloud ? 'Gemini is still starting. Try again in a moment.' : 'Sign in with Google first (bar at the top).'; renderAi(true); return; }
+    A.error = '';
+    A.vc = { on: true, phase: 'speaking', run: (A.vc ? A.vc.run : 0) + 1 };
+    renderAi(true);
+    const run = A.vc.run;
+    // The first sentence is spoken inside your tap, which is what lets phones play sound.
+    await aiSpeak('Voice chat is on. Go ahead, I am listening. Say goodbye to stop.');
+    vcLoop(run);
+}
+
+async function vcLoop(run) {
+    const A = ui.ai, alive = () => !!(A.vc && A.vc.on && A.vc.run === run);
+    const stopMsg = 'I could not keep listening, so I stopped. Allow the microphone for this site, then tap voice chat again.';
+    let silent = 0;
+    while (alive()) {
+        vcPhase('listening');
+        const r = await aiListenOnce();
+        if (!alive()) return;
+        if (r.error) { await vcEnd(stopMsg); return; }
+        const said = (r.text || '').trim();
+        if (!said) {
+            silent += 1;
+            if (silent === 1) { vcPhase('speaking'); await aiSpeak('Are you still there?'); continue; }
+            await vcEnd('I did not hear anything, so I am stopping. Tap voice chat to start again.'); return;
+        }
+        silent = 0;
+        const w = aiWords(said), n = w.split(' ').length;
+        const pend = A.thread.filter((m) => m.role === 'ai' && m.status === 'pending').pop();
+        const intent = vcIntent(said);
+        if (pend && intent) {
+            const hasDel = pend.actions.some((a, i) => pend.pick[i] && AI_DELETES.includes(a.type));
+            vcPhase('speaking');
+            if (intent === 'cancel') { pend.status = 'dismissed'; renderAi(true); await aiSpeak('Okay, cancelled.'); continue; }
+            if (hasDel && intent === 'apply') { await aiSpeak('That includes a deletion. Say yes delete to confirm, or cancel.'); continue; }
+            const res = aiApply(pend.id, true);
+            await aiSpeak(res && res.ok
+                ? 'Done. ' + res.ok + ' change' + (res.ok === 1 ? '' : 's') + ' applied.' + (res.bad ? ' ' + res.bad + ' could not be done.' : '') + ' You can say undo.'
+                : 'Nothing could be applied.');
+            continue;
+        }
+        if (n <= 4 && /^undo\b/.test(w)) { const ok = aiUndo(true); vcPhase('speaking'); await aiSpeak(ok ? 'Undone.' : 'There is nothing to undo.'); continue; }
+        if (n <= 6 && /^(goodbye|bye|that is all|that's all|thats all|exit|quit|end|stop|we are done|i am done|i'm done)\b/.test(w)) { await vcEnd('Okay, goodbye.'); return; }
+        A.prompt = said;
+        vcPhase('thinking');
+        const m = await aiAsk();
+        if (!alive()) return;
+        vcPhase('speaking');
+        if (!m) { await aiSpeak(aiPlain(A.error) || 'Sorry, something went wrong.'); continue; }
+        await aiSpeak(m.status === 'pending' ? vcProposalText(m) : vcSpeakReply(m.text));
+    }
+}
+
 function renderAi(keepScroll) {
-    const A = ui.ai, empty = !A.thread.length && !A.busy;
+    const A = ui.ai, empty = !A.thread.length && !A.busy, vcOn = !!(A.vc && A.vc.on);
+    const vcLabel = { listening: 'listening… speak now', thinking: 'thinking…', speaking: 'speaking…' }[(A.vc && A.vc.phase) || ''] || '';
     const prev = $('aiThread') ? $('aiThread').scrollTop : 0;
     const intro = `<div class="ai-note">Ask for a list or a summary, then add, change or delete things in the same chat. Nothing changes until you tap Apply.</div>
         <div class="ai-chips">${AI_EXAMPLES.map((t, i) => `<button class="ai-chip" data-act="aiExample" data-id="${i}">${esc(t)}</button>`).join('')}</div>`;
@@ -2191,11 +2471,13 @@ function renderAi(keepScroll) {
             <button class="btn ai-new" data-act="aiNew" ${A.thread.length ? '' : 'disabled'}>New chat</button></div>
         <div class="ai-thread" id="aiThread">${empty ? intro : A.thread.map(aiMsgHtml).join('')}
             ${A.busy ? '<div class="ai-msg bot">✨ Thinking…</div>' : ''}${A.error ? `<div class="ai-err">${esc(A.error)}</div>` : ''}</div>
+        ${vcOn ? `<div class="ai-vc ${esc((A.vc && A.vc.phase) || '')}"><span>🎧 Voice chat: ${vcLabel}</span><button class="btn" data-act="aiVoice">Stop</button></div>` : ''}
         <textarea id="aiPrompt" rows="2" placeholder="e.g. List my tasks in General, then: delete the second one">${esc(A.prompt)}</textarea>
         <div class="dlg-actions"><button class="btn" data-act="aiClose">Close</button><span class="spacer"></span>
+            <button class="btn ai-vcbtn ${vcOn ? 'on' : ''} ${aiVoiceOk() && aiSpeechOk() ? '' : 'off'}" id="aiVoice" data-act="aiVoice" aria-label="${vcOn ? 'Stop voice chat' : 'Start voice chat'}">${vcOn ? '⏹' : '🎧'}</button>
             <button class="btn ai-mic ${A.listening ? 'on' : ''} ${aiVoiceOk() ? '' : 'off'}" id="aiMic" data-act="aiMic" aria-label="${A.listening ? 'Stop listening' : 'Speak'}">${A.listening ? '⏹ Listening…' : '🎤'}</button>
             <button class="btn primary" data-act="aiAsk" ${A.busy ? 'disabled' : ''}>✨ Ask</button></div>
-        <div class="ai-fine">Your checklist text is sent to Google Gemini. Booking numbers are masked. Model: ${esc(window.gemini ? window.gemini.model : ((window.GEMINI_CONFIG || {}).model || ''))} · Voice: ${aiVoiceOk() ? 'available' : 'not available in this browser'}</div>`;
+        <div class="ai-fine">Your checklist text is sent to Google Gemini. Booking numbers are masked. Model: ${esc(window.gemini ? window.gemini.model : ((window.GEMINI_CONFIG || {}).model || ''))} · Voice: ${aiVoiceOk() ? 'available' : 'not available in this browser'} · 🎧 voice chat: ${aiVoiceOk() && aiSpeechOk() ? 'available' : 'not available'}</div>`;
     const t = $('aiThread');
     if (t) t.scrollTop = keepScroll ? prev : t.scrollHeight;
 }
@@ -2210,17 +2492,22 @@ Object.assign(clickActs, {
     aiOpen: () => { openAi(); return true; },
     aiClose: () => {
         if (aiRec) { aiRec.onend = null; aiRec.abort(); aiRec = null; ui.ai.listening = false; }
+        if (ui.ai.vc && ui.ai.vc.on) vcEnd('');
+        aiSpeakStop();
         $('aiDialog').close(); return true;
     },
     aiNew: () => {
         if (aiRec) { aiRec.onend = null; aiRec.abort(); aiRec = null; ui.ai.listening = false; }
+        if (ui.ai.vc && ui.ai.vc.on) vcEnd('');
+        aiSpeakStop();
         Object.assign(ui.ai, { thread: [], prompt: '', error: '', undo: null, busy: false }); renderAi(); return true;
     },
     aiExample: (i) => { ui.ai.prompt = AI_EXAMPLES[Number(i)] || ''; aiAsk(); return true; },
     aiAsk: () => { aiAsk(); return true; },
     aiApply: (id) => { aiApply(id); return true; },
     aiUndo: () => { aiUndo(); return true; },
-    aiMic: () => { aiListen(); return true; }
+    aiMic: () => { if (!(ui.ai.vc && ui.ai.vc.on)) aiListen(); return true; },
+    aiVoice: () => { vcStart(); return true; }
 });
 
 document.addEventListener('input', (e) => { if (e.target.id === 'aiPrompt') ui.ai.prompt = e.target.value; });
