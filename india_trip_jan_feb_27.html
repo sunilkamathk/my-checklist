@@ -39,9 +39,20 @@ body {
 .container { max-width: 760px; margin: 0 auto; padding: 10px 14px 0; }
 
 /* Header */
-.hero { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; }
-.hero h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.hero { position: relative; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; }
+.hero h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; padding-right: 54px; }
 .hero .subtitle { font-size: 13px; opacity: 0.9; margin-top: 2px; }
+.menu-btn { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border: none; border-radius: 12px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.22); color: #fff; font-size: 22px; line-height: 1; }
+.menu-btn:active { background: rgba(255, 255, 255, 0.35); }
+.nav-menu { position: absolute; top: 60px; right: 10px; z-index: 55; min-width: 210px; padding: 6px; border-radius: 14px;
+    background: var(--card); color: var(--text); border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
+.nav-menu[hidden] { display: none; }
+.nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px; border: none; border-radius: 10px;
+    background: none; color: var(--text); font: 600 16px -apple-system, BlinkMacSystemFont, sans-serif; text-align: left; cursor: pointer; }
+.nav-item .ico { width: 26px; font-size: 20px; text-align: center; }
+.nav-item.active { background: var(--tag); color: var(--tagText); }
+.nav-item:active { background: var(--card2); }
 
 /* Cloud sync bar */
 .auth-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -328,7 +339,9 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
 <div class="container">
     <header class="hero">
         <h1>🇮🇳 India Trip Checklist</h1>
-        <div class="subtitle">Pack it. Track it. Hand it over.</div>
+        <div class="subtitle" id="heroSub">Pack it. Track it. Hand it over.</div>
+        <button class="menu-btn" id="menuBtn" data-act="menu" aria-label="Open menu" aria-haspopup="true" aria-expanded="false">☰</button>
+        <div class="nav-menu" id="navMenu" role="menu" hidden></div>
     </header>
 
     <div class="auth-bar" id="authBar">☁️ Loading sync...</div>
@@ -351,11 +364,7 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
 
 <nav class="tabs" id="tabs">
     <button data-act="tab" data-id="bags" class="active"><span class="ti">🧳</span>Bags</button>
-    <button data-act="tab" data-id="people"><span class="ti">🎁</span>People</button>
-    <button data-act="tab" data-id="summary"><span class="ti">📋</span>Summary</button>
-    <button data-act="tab" data-id="trip"><span class="ti">📅</span>Trip</button>
     <button data-act="tab" data-id="tasks"><span class="ti">📝</span>Tasks</button>
-    <button data-act="tab" data-id="docs"><span class="ti">🛂</span>Docs</button>
     <button data-act="tab" data-id="manage"><span class="ti">⚙️</span>Manage</button>
 </nav>
 
@@ -772,8 +781,27 @@ function renderDocs() {
         ${groups || '<div class="empty">No documents yet.</div>'}`;
 }
 
+const NAV_ITEMS = [['bags', '🧳', 'Bags'], ['people', '🎁', 'People'], ['summary', '📋', 'Summary'], ['trip', '📅', 'Trip'],
+    ['tasks', '📝', 'Tasks'], ['docs', '🛂', 'Docs'], ['manage', '⚙️', 'Manage']];
+const NAV_BOTTOM = ['bags', 'tasks', 'manage'];
+
+function setNavMenu(open) {
+    ui.menuOpen = !!open;
+    $('navMenu').hidden = !open;
+    $('menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    $('menuBtn').textContent = open ? '✕' : '☰';
+}
+
+function renderNav() {
+    $('navMenu').innerHTML = NAV_ITEMS.map(([id, ico, label]) =>
+        `<button class="nav-item ${id === ui.tab ? 'active' : ''}" role="menuitem" data-act="menuTab" data-id="${id}"><span class="ico">${ico}</span>${label}</button>`).join('');
+    const cur = NAV_ITEMS.find((x) => x[0] === ui.tab);
+    $('heroSub').textContent = NAV_BOTTOM.includes(ui.tab) || !cur ? 'Pack it. Track it. Hand it over.' : cur[1] + ' ' + cur[2];
+}
+
 function renderAll() {
     renderSummary();
+    renderNav();
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.id === ui.tab));
     $('toolbar').style.display = ['bags', 'people', 'summary'].includes(ui.tab) ? '' : 'none';
     const views = { bags: renderBags, people: renderPeople, summary: renderOverview, trip: renderTrip, tasks: renderTasks, docs: renderDocs, manage: renderManage };
@@ -1461,6 +1489,8 @@ function toast(msg) {
 // Return true = nothing to do, 'view' = re-render without saving, undefined = save and re-render
 const clickActs = {
     tab: (id) => { ui.tab = id; window.scrollTo(0, 0); return 'view'; },
+    menu: () => { setNavMenu(!ui.menuOpen); return true; },
+    menuTab: (id) => { ui.tab = id; setNavMenu(false); window.scrollTo(0, 0); return 'view'; },
     collapse: (id) => { ui.collapsed[id] = !ui.collapsed[id]; return 'view'; },
     sumBy: (id) => { ui.sumBy = id; return 'view'; },
     docsView: (id) => { ui.docsView = id; return 'view'; },
@@ -1582,6 +1612,7 @@ const clickActs = {
 
 function onClick(e) {
     if (Date.now() - drag.justDropped < 400) return;
+    if (ui.menuOpen && !e.target.closest('#navMenu') && !e.target.closest('#menuBtn')) setNavMenu(false);
     const el = e.target.closest('[data-act]');
     if (!el || el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
     const fn = clickActs[el.dataset.act];
@@ -1772,10 +1803,13 @@ Rules:
 3. Only use add_bag or add_person when the user clearly asks for a NEW suitcase or person. Never suggest a new person or suitcase just because a name does not match exactly. If you cannot match a name with reasonable confidence, propose nothing and ask which one they meant, naming the 2 or 3 closest existing ones. When a new one is requested, add it first, then refer to the new name.
 4. Words like "the second one", "that task" or "those" refer to the lists in the conversation so far.
 5. Only delete what the user clearly asked to delete, and nothing else. You cannot delete or rename suitcases, people or task categories: tell the user to do that in the app.
-6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.`;
+6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.
+7. Match by meaning, not only by exact words. When the user asks to list, find or count things ("list baby food", "what snacks do I have", "show medicines", "anything for kids"), go through EVERY item, task and document and include each one that belongs to that kind of thing, even when the words differ: baby food includes baby formula, Cerelac, milk powder, baby cereal and purees; snacks include chips, namkeen, biscuits, chocolates and dry fruits; medicines include tablets, syrups, Crocin, vitamins. Also catch spelling variants and singular or plural. If something is only loosely related (for example a baby toy when asked for baby food), list it separately under "Possibly related". If nothing matches, say so and name the closest entries.
+8. Suitcase weights: use stats.weights and the weightKg of each entry in stats.perSuitcase, which are read from the weight the user wrote in the suitcase name. For "how much do my bags weigh", give each suitcase with its weight, the exact total from stats.weights.totalKg, and list the suitcases with no weight in their name as "weight not written". Never guess a weight. These are the weights the user noted, not live scale readings.`;
 const AI_EXAMPLES = [
     'List my tasks in General',
     'What is still not packed?',
+    'How much do my bags weigh?',
     'Summarise my trip readiness',
     'Add a task to General: book a cab from Mumbai airport',
     'Add a new suitcase called Cabin backpack'
@@ -2131,9 +2165,20 @@ function applyAiActions(S, actions, pick) {
     });
 }
 
+// Reads a weight written in a suitcase name, e.g. "Black Suitcase 19 Kg", "18Kgs", "22.5 kilos", "40 lbs" -> kg
+function bagWeightKg(name) {
+    const m = String(name || '').match(/(\d+(?:[.,]\d+)?)\s*(kgs?|kilos?|kilograms?|lbs?|pounds?)(?![a-z])/i);
+    if (!m) return null;
+    const n = parseFloat(m[1].replace(',', '.'));
+    if (!(n > 0 && n < 200)) return null;
+    return /^(lb|pound)/i.test(m[2]) ? Math.round(n * 0.45359237 * 10) / 10 : n;
+}
+
 function aiContext() {
     const bagOf = (i) => (state.bags.find((b) => b.id === i.bagId) || {}).name || null;
     const s = stats(), allT = state.taskCats.flatMap((c) => c.tasks);
+    const weighed = state.bags.map((b) => ({ b, kg: bagWeightKg(b.name) }));
+    const withKg = weighed.filter((x) => x.kg != null);
     return {
         today: todayIso(),
         stats: {
@@ -2142,7 +2187,13 @@ function aiContext() {
             giftUnitsNotInSuitcase: sumQ(state.items.filter((i) => i.personId && !hasBag(i))),
             tasksTotal: allT.length, tasksDone: allT.filter((t) => t.done).length,
             documentsTotal: s.docTotal, documentsReady: s.docDone,
-            perSuitcase: state.bags.map((b) => { const l = state.items.filter((i) => i.bagId === b.id); return { suitcase: b.name, units: sumQ(l), packed: sumQ(l.filter((i) => i.packed)) }; })
+            perSuitcase: weighed.map(({ b, kg }) => { const l = state.items.filter((i) => i.bagId === b.id); return { suitcase: b.name, units: sumQ(l), packed: sumQ(l.filter((i) => i.packed)), weightKg: kg }; }),
+            weights: {
+                totalKg: Math.round(withKg.reduce((t, x) => t + x.kg, 0) * 10) / 10,
+                suitcasesWithWeight: withKg.length,
+                suitcasesWithoutWeight: weighed.filter((x) => x.kg == null).map((x) => x.b.name),
+                note: 'Weights are read from the numbers the user wrote in the suitcase names (e.g. "19 Kg").'
+            }
         },
         suitcases: state.bags.map((b) => b.name),
         people: state.people.map((p) => p.name),
@@ -2657,6 +2708,7 @@ document.addEventListener('change', (e) => {
 <script>
 // Wire up events and first render
 document.addEventListener('click', onClick);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.menuOpen) setNavMenu(false); });
 document.addEventListener('change', onChange);
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'quickName') { e.preventDefault(); onClick({ target: document.querySelector('[data-act="quickAdd"]') }); }
