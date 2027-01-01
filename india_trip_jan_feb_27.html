@@ -1749,7 +1749,7 @@ function endDrag(e, cancelled) {
 // Gemini assistant: ONE chat for everything. Ask for a list or a summary, then add, change or delete things.
 // Gemini only PROPOSES changes. Nothing is saved until you tick what you want and tap Apply, and Undo is available straight after.
 const AI_TYPES = ['add_task', 'add_task_category', 'complete_task', 'update_task', 'delete_task',
-    'add_bag', 'add_person', 'add_item', 'update_item', 'move_item', 'set_item_packed', 'delete_item',
+    'add_bag', 'rename_bag', 'add_person', 'add_item', 'update_item', 'move_item', 'set_item_packed', 'delete_item',
     'add_trip_stop', 'delete_trip_stop', 'add_document', 'delete_document', 'add_link', 'delete_link'];
 const AI_DELETES = ['delete_task', 'delete_item', 'delete_trip_stop', 'delete_document', 'delete_link'];
 const AI_STR = { type: 'string' };
@@ -1785,6 +1785,7 @@ Action types and fields:
 - update_task: text (the existing task), newText (new wording, optional), category (category to move it to, optional), fromCategory (optional, to pick the right task)
 - delete_task: text, category (optional, to pick the right task)
 - add_bag: name (a new suitcase)
+- rename_bag: name (the existing suitcase), newName (its new full name; use this to add or change a weight in the name, e.g. "Parents - Red Bag 15 Kg")
 - add_person: name (a new gift recipient)
 - add_item: name (required), qty (1 to 10), bag (existing suitcase name, or empty for not in a suitcase yet), person (gift recipient, or empty), packed (true only if the user says it is already packed)
 - update_item: name (the existing item), newName (optional), qty (optional, 1 to 10), giftFor (a person's name, or "none" to make it not a gift; optional), person and fromBag (optional, only to pick the right item)
@@ -1802,7 +1803,7 @@ Rules:
 2. Several items can share a name. Use person and fromBag to pick one. If it is still unclear, propose nothing and ask which one in "reply".
 3. Only use add_bag or add_person when the user clearly asks for a NEW suitcase or person. Never suggest a new person or suitcase just because a name does not match exactly. If you cannot match a name with reasonable confidence, propose nothing and ask which one they meant, naming the 2 or 3 closest existing ones. When a new one is requested, add it first, then refer to the new name.
 4. Words like "the second one", "that task" or "those" refer to the lists in the conversation so far.
-5. Only delete what the user clearly asked to delete, and nothing else. You cannot delete or rename suitcases, people or task categories: tell the user to do that in the app.
+5. Only delete what the user clearly asked to delete, and nothing else. You cannot delete suitcases, people or task categories: tell the user to do that in the Manage tab. You can rename a suitcase with rename_bag when the user asks, for example to add its weight. Keep the rest of the name unchanged.
 6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.
 7. Match by meaning, not only by exact words. When the user asks to list, find or count things ("list baby food", "what snacks do I have", "show medicines", "anything for kids"), go through EVERY item, task and document and include each one that belongs to that kind of thing, even when the words differ: baby food includes baby formula, Cerelac, milk powder, baby cereal and purees; snacks include chips, namkeen, biscuits, chocolates and dry fruits; medicines include tablets, syrups, Crocin, vitamins. Also catch spelling variants and singular or plural. If something is only loosely related (for example a baby toy when asked for baby food), list it separately under "Possibly related". If nothing matches, say so and name the closest entries.
 8. Suitcase weights: use stats.weights and the weightKg of each entry in stats.perSuitcase, which are read from the weight the user wrote in the suitcase name. For "how much do my bags weigh", give each suitcase with its weight, the exact total from stats.weights.totalKg, and list the suitcases with no weight in their name as "weight not written". Never guess a weight. These are the weights the user noted, not live scale readings.`;
@@ -1996,6 +1997,7 @@ function aiDescribeBase(a) {
         case 'update_task': return '✏️ Task ' + q(a.text) + (a.newText ? ' → ' + q(a.newText) : '') + (a.category ? ' · move to ' + aiStr(a.category, 60) : '');
         case 'delete_task': return '🗑 Delete task ' + q(a.text);
         case 'add_bag': return '🧳 New suitcase ' + q(a.name);
+        case 'rename_bag': return '✏️ Rename suitcase ' + q(a.name) + ' → ' + q(a.newName);
         case 'add_person': return '👤 New person ' + q(a.name);
         case 'add_item': return '🎁 Add ' + q(a.name) + (Number(a.qty) > 1 ? ' ×' + Math.min(10, Math.round(a.qty)) : '') + ' → ' + bag(a.bag)
             + (a.person ? ' · for ' + aiStr(a.person, 60) : '') + (a.packed ? ' · packed' : '');
@@ -2059,6 +2061,13 @@ function applyAiActions(S, actions, pick) {
                     const r = aiTask(S, a.text, a.category); if (r.err) return { ok: false, msg: r.err };
                     r.cat.tasks.splice(r.cat.tasks.indexOf(r.task), 1);
                     return { ok: true, msg: 'deleted', focus: { tab: 'tasks', cat: r.cat.id, del: true } };
+                }
+                case 'rename_bag': {
+                    const b = aiBagId(S, a.name); if (b.err || !b.id) return { ok: false, msg: b.err || 'pick a suitcase' };
+                    const nn = aiStr(a.newName, 80); if (!nn) return { ok: false, msg: 'no new name' };
+                    if (S.bags.some((x) => x.id !== b.id && aiNorm(x.name) === aiNorm(nn))) return { ok: false, msg: 'that name is already used' };
+                    const bg = S.bags.find((x) => x.id === b.id); bg.name = nn;
+                    return { ok: true, msg: 'renamed', focus: { tab: 'bags', bag: b.id } };
                 }
                 case 'add_bag': case 'add_person': {
                     const list = a.type === 'add_bag' ? S.bags : S.people, name = aiStr(a.name, 60);
