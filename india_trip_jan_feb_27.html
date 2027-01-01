@@ -225,6 +225,15 @@ body.ai-open .ai-fab { display: none; }
 .ai-bad { font-size: 12px; color: var(--warnText); }
 .ai-note { font-size: 13px; color: var(--muted); margin: 6px 0; }
 .ai-err { background: var(--warnBg); color: var(--warnText); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.ai-tablewrap { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.ai-tabletitle { padding: 8px 12px; font-weight: 700; font-size: 14px; background: var(--card2); }
+.ai-tablescroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.ai-table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.3; }
+table.ai-table th { position: sticky; top: 0; text-align: left; padding: 7px 8px; background: var(--tag); color: var(--tagText); font-weight: 700; white-space: nowrap; }
+table.ai-table td { padding: 7px 8px; border-top: 0.5px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+table.ai-table tr:nth-child(even) td { background: var(--card2); }
+table.ai-table td.n, table.ai-table th.n { width: 1%; color: var(--muted); text-align: right; white-space: nowrap; }
+.ai-tablecount { padding: 6px 12px; font-size: 12px; color: var(--muted); border-top: 0.5px solid var(--line); }
 .ai-summary { white-space: pre-wrap; font-size: 15px; line-height: 1.45; background: var(--card2); border-radius: 12px; padding: 12px; }
 .ai-wide { width: 100%; margin-top: 4px; }
 .ai-wide:disabled { opacity: 0.5; }
@@ -249,6 +258,8 @@ body.ai-open .ai-fab { display: none; }
 #remindDialog .rm-row label { flex: 1; min-width: 0; }
 #remindDialog details { font-size: 13px; color: var(--muted); margin-top: 10px; }
 #remindDialog details ol { padding-left: 18px; margin: 6px 0; }
+.full-tag { color: var(--red); font-weight: 700; }
+.rename-row .full-chk { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .ai-voicepick { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .ai-voicepick select { flex: 1; min-width: 0; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 
@@ -498,7 +509,7 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
         <button type="button" class="btn" data-act="remindCancel">Cancel</button>
     </div>
     <details><summary>How these work</summary>
-        <p><b>Calendar alert</b> works right away: your iPhone shows an “Add to Calendar” sheet with an alert at the time you chose.</p>
+        <p><b>Calendar alert</b> works right away: your iPhone opens its share sheet. Choose <b>Calendar</b> (or Save to Files, then tap the file) and tap Add. The alert is set for the time you chose.</p>
         <p><b>Reminders app</b> needs a one-time Shortcut called <b>Add Checklist Reminder</b>:</p>
         <ol><li>Open Shortcuts, tap +, and name it <b>Add Checklist Reminder</b>.</li>
         <li>Add <b>Get Dictionary from Input</b> (input: Shortcut Input).</li>
@@ -754,9 +765,16 @@ const byName = (a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()
 
 function hasBag(i) { return !!state.bags.find((b) => b.id === i.bagId); }
 
+// A suitcase you have marked as full: adding more to it asks you first
+const bagFull = (id) => { const b = state.bags.find((x) => x.id === id); return !!(b && b.full); };
+function confirmFull(bagId, fromBagId) {
+    if (!bagId || bagId === fromBagId || !bagFull(bagId)) return true;
+    return confirm('“' + bagName(bagId) + '” is marked full. Do you really want to add this to it?');
+}
+
 function bagGroups() {
     const pool = { id: '', name: 'Not in a suitcase yet', pool: true, items: state.items.filter((i) => !hasBag(i)) };
-    return [pool].concat(state.bags.map((b) => ({ id: b.id, name: b.name, items: state.items.filter((i) => i.bagId === b.id) })));
+    return [pool].concat(state.bags.map((b) => ({ id: b.id, name: b.name, full: !!b.full, items: state.items.filter((i) => i.bagId === b.id) })));
 }
 
 function renderBags() {
@@ -777,7 +795,7 @@ function renderBags() {
         if (searching && !shown.length) return '';
         const rows = shown.map((i) => itemRow(i, false, true, true)).join('')
             || (g.pool && !g.items.length ? '<li class="empty">Nothing waiting. Items you have bought but not yet placed in a suitcase show up here.</li>' : '');
-        return section('bag' + g.id, (g.pool ? '📥 ' : '🧳 ') + g.name, sumQ(g.items), sumQ(g.items.filter((i) => i.packed)),
+        return section('bag' + g.id, (g.pool ? '📥 ' : '🧳 ') + g.name + (g.full ? ' · 🚫 Full' : ''), sumQ(g.items), sumQ(g.items.filter((i) => i.packed)),
             rows, `data-bag="${esc(g.id)}"`);
     }).join('');
     return hint + (out || '<div class="empty">No items match your search.</div>');
@@ -1311,14 +1329,27 @@ function shortcutUrl(v) {
     const payload = JSON.stringify({ title: v.title, due: v.date + ' ' + v.time, notes: 'From India Trip Checklist' });
     return 'shortcuts://run-shortcut?name=' + encodeURIComponent(REMINDER_SHORTCUT) + '&input=text&text=' + encodeURIComponent(payload);
 }
-function sendIcs(v) {
+// Sends the calendar alert WITHOUT ever leaving this page (navigating to a data: address can leave Safari stuck on a blank page).
+// 1) the phone's share sheet (pick Calendar), 2) a new tab, 3) a plain download.
+async function sendIcs(v) {
     const ics = buildIcs(v);
-    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-        window.location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
-    } else {
+    try {
+        const file = new File([ics], 'reminder.ics', { type: 'text/calendar' });
+        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: v.title });
+            return;
+        }
+    } catch (e) {
+        if (e && e.name === 'AbortError') return;          // you closed the share sheet
+    }
+    const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    let opened = null;
+    try { opened = window.open(url, '_blank'); } catch (e) { opened = null; }
+    if (!opened) {
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'reminder.ics';
+        a.href = url; a.download = 'reminder.ics';
         document.body.appendChild(a); a.click(); a.remove();
+        toast('Calendar file saved. Open it from Files to add the alert.');
     }
 }
 
@@ -1401,6 +1432,7 @@ function saveCatDialog(e) {
 function renameRows(list, kind) {
     return list.map((x) => `<div class="rename-row">
         <input type="text" value="${esc(x.name)}" data-act="rename${kind}" data-id="${x.id}">
+        ${kind === 'Bag' ? `<label class="full-chk"><input type="checkbox" data-act="bagFull" data-id="${x.id}" ${x.full ? 'checked' : ''}>Full</label>` : ''}
         <button class="icon-btn del" data-act="del${kind}" data-id="${x.id}" aria-label="Delete">×</button></div>`).join('');
 }
 
@@ -1453,6 +1485,8 @@ function saveItemDialog(e) {
     e.preventDefault();
     const name = $('fName').value.trim();
     if (!name) { alert('Please enter an item name.'); return; }
+    const before = ui.editId ? (state.items.find((x) => x.id === ui.editId) || {}).bagId : '';
+    if (!confirmFull($('fBag').value, before)) return;
     if (ui.editId) commitItemFields(state.items.find((x) => x.id === ui.editId));
     else state.items.push({ id: uid(), name, qty: Number($('fQty').value) || 1, bagId: $('fBag').value, personId: $('fPerson').value, packed: false, given: false });
     $('itemDialog').close();
@@ -1481,6 +1515,7 @@ function saveSplitDialog(e) {
     const it = state.items.find((x) => x.id === ui.splitId);
     const n = Number($('sCount').value), bagId = $('sBag').value, personId = $('sPerson').value;
     if (!it || !(n >= 1 && n < qtyOf(it))) return;
+    if (!confirmFull(bagId, it.bagId)) return;
     const packed = !!bagId && bagId === it.bagId && it.packed;
     const given = packed && !!personId && personId === it.personId && it.given;
     it.qty = qtyOf(it) - n;
@@ -1678,6 +1713,7 @@ const clickActs = {
         if (!name) { $('quickName').focus(); return true; }
         const bagId = state.bags.some((b) => b.id === $('quickBag').value) ? $('quickBag').value : '';
         const personId = state.people.some((p) => p.id === $('quickPerson').value) ? $('quickPerson').value : '';
+        if (!confirmFull(bagId, '')) return true;
         state.items.push({ id: uid(), name, qty: Number($('quickQty').value) || 1, bagId, personId, packed: false, given: false });
         ui.quickBag = bagId; ui.quickPerson = personId;
         ui.focusQuick = true;
@@ -1687,6 +1723,7 @@ const clickActs = {
     splitItem: () => {
         const it = state.items.find((x) => x.id === ui.editId);
         if (!it) return true;
+        if (!confirmFull($('fBag').value, it.bagId)) return true;
         commitItemFields(it);
         save();
         $('itemDialog').close();
@@ -1752,9 +1789,11 @@ function onChange(e) {
         task: () => { const f = findTask(id); if (f) f.task.done = t.checked; },
         moveBag: () => {
             if (!t.value || !it) return;
+            if (!confirmFull(t.value, it.bagId)) return;
             it.bagId = t.value;
             toast('Moved ' + it.name + ' to ' + bagName(it.bagId));
         },
+        bagFull: () => { const b = state.bags.find((x) => x.id === id); if (b) { if (t.checked) b.full = true; else delete b.full; } },
         renameBag: () => { state.bags.find((b) => b.id === id).name = t.value.trim() || 'Unnamed bag'; },
         renamePerson: () => { state.people.find((p) => p.id === id).name = t.value.trim() || 'Unnamed'; }
     };
@@ -1853,6 +1892,7 @@ function endDrag(e, cancelled) {
     if (!cancelled && target && cur) {
         const bagId = target.dataset.bag;
         const sameBag = bagId ? cur.bagId === bagId : !hasBag(cur);
+        if (!sameBag && !confirmFull(bagId, cur.bagId)) { renderAll(); return; }
         if (!sameBag) {
             cur.bagId = bagId;
             if (!bagId) { cur.packed = false; cur.given = false; }
@@ -1868,7 +1908,7 @@ function endDrag(e, cancelled) {
 // Gemini assistant: ONE chat for everything. Ask for a list or a summary, then add, change or delete things.
 // Gemini only PROPOSES changes. Nothing is saved until you tick what you want and tap Apply, and Undo is available straight after.
 const AI_TYPES = ['add_task', 'add_task_category', 'complete_task', 'update_task', 'delete_task', 'set_reminder',
-    'add_bag', 'rename_bag', 'add_person', 'add_item', 'update_item', 'move_item', 'set_item_packed', 'delete_item',
+    'add_bag', 'rename_bag', 'set_bag_full', 'add_person', 'add_item', 'update_item', 'move_item', 'set_item_packed', 'delete_item',
     'add_trip_stop', 'delete_trip_stop', 'add_document', 'delete_document', 'add_link', 'delete_link'];
 const AI_DELETES = ['delete_task', 'delete_item', 'delete_trip_stop', 'delete_document', 'delete_link'];
 const AI_STR = { type: 'string' };
@@ -1876,6 +1916,11 @@ const AI_SCHEMA = {
     type: 'object',
     properties: {
         reply: AI_STR,
+        table: {
+            type: 'object',
+            properties: { title: AI_STR, columns: { type: 'array', items: AI_STR }, rows: { type: 'array', items: { type: 'array', items: AI_STR } } },
+            required: ['columns', 'rows']
+        },
         actions: {
             type: 'array',
             items: {
@@ -1886,7 +1931,7 @@ const AI_SCHEMA = {
                     category: AI_STR, fromCategory: AI_STR, bag: AI_STR, fromBag: AI_STR,
                     person: AI_STR, giftFor: AI_STR, qty: { type: 'integer' }, packed: { type: 'boolean' },
                     place: AI_STR, from: AI_STR, to: AI_STR, note: AI_STR, where: AI_STR, url: AI_STR,
-                    due: AI_STR, time: AI_STR, remind: { type: 'boolean' }
+                    due: AI_STR, time: AI_STR, remind: { type: 'boolean' }, full: { type: 'boolean' }
                 },
                 required: ['type']
             }
@@ -1895,8 +1940,9 @@ const AI_SCHEMA = {
     required: ['reply', 'actions']
 };
 const AI_SYSTEM = `You are the assistant inside a personal India trip checklist app (January to February 2027). You answer questions, show lists and summaries, and propose changes. The user's current data is in the JSON "Context".
-Always answer with JSON containing "reply" and "actions".
-"reply": your answer as plain text for a phone screen. If the user asks to see a list, put the list in the reply: one line per entry starting with "• ", and short titles on their own line. Use the exact numbers in "stats" for totals. No markdown symbols (no ** or #). If you propose changes, also say in one short sentence what you propose.
+Always answer with JSON containing "reply" and "actions". Add "table" whenever you show a list.
+"reply": your answer as plain text for a phone screen. Use the exact numbers in "stats" for totals. No markdown symbols (no ** or #). If you propose changes, also say in one short sentence what you propose.
+"table": use it whenever the user asks to see, list, show, find or summarise 2 or more entries (items in a suitcase, things not packed yet, pending tasks, gifts per person, documents, trip stops, suitcase weights, and so on). Fields: title (short), columns (2 to 5 short headings), rows (one array of strings per entry, each as long as columns). Put the useful details in the columns, for example Item, Qty, Suitcase, For, Packed; or Task, Category, Due; or Suitcase, Weight, Units. Do NOT add a number column, the app adds one. Then keep "reply" to one short sentence (for example "You have 12 tasks still pending."), and do not repeat the rows in "reply". Omit "table" for a single fact, a yes or no answer, or a total. Use all the matching entries (up to 80 rows). Follow-ups such as "delete the second one" refer to the numbered rows of the last table.
 "actions": changes you propose (an empty array when the user only asked a question). Nothing changes until the user approves them.
 Action types and fields:
 - add_task: text (required), category (existing task category name, or a new one; if empty the first category is used), due (YYYY-MM-DD, when the user gives a deadline), remind (true only if the user asks to be reminded)
@@ -1906,7 +1952,8 @@ Action types and fields:
 - set_reminder: text (the existing task), category (optional), due (YYYY-MM-DD, optional, defaults to the task's due date), time (HH:MM 24-hour, optional, default 09:00). Use this when the user asks to be reminded about a task that already exists. The app then shows a button that puts the reminder on their iPhone.
 - delete_task: text, category (optional, to pick the right task)
 - add_bag: name (a new suitcase)
-- rename_bag: name (the existing suitcase), newName (its new full name; use this to add or change a weight in the name, e.g. "Parents - Red Bag 15 Kg")
+- rename_bag: name (the existing suitcase), newName (its new full name; use this to add or change a weight in the name, e.g. "Parents - Red Bag 15 Kg"). You CAN rename suitcases, so never tell the user to do it themselves. "Append 19 KG to Esha's suitcase" means rename that suitcase to its current name followed by 19 Kg, not a new suitcase.
+- set_bag_full: name (the existing suitcase), full (true when the user says it is full, closed or packed up; false when they say it has room again). While a suitcase is marked full, the app warns before anything is added to it.
 - add_person: name (a new gift recipient)
 - add_item: name (required), qty (1 to 10), bag (existing suitcase name, or empty for not in a suitcase yet), person (gift recipient, or empty), packed (true only if the user says it is already packed)
 - update_item: name (the existing item), newName (optional), qty (optional, 1 to 10), giftFor (a person's name, or "none" to make it not a gift; optional), person and fromBag (optional, only to pick the right item)
@@ -1928,8 +1975,9 @@ Rules:
 6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.
 7. Match by meaning, not only by exact words. When the user asks to list, find or count things ("list baby food", "what snacks do I have", "show medicines", "anything for kids"), go through EVERY item, task and document and include each one that belongs to that kind of thing, even when the words differ: baby food includes baby formula, Cerelac, milk powder, baby cereal and purees; snacks include chips, namkeen, biscuits, chocolates and dry fruits; medicines include tablets, syrups, Crocin, vitamins. Also catch spelling variants and singular or plural. If something is only loosely related (for example a baby toy when asked for baby food), list it separately under "Possibly related". If nothing matches, say so and name the closest entries.
 9. Deadlines: when the user gives a deadline for a task, set "due" using today from the Context. "before the 2nd of Jan" means due the day before (2027-01-01); "by" or "on" a date means that date; "tomorrow", "next Friday" and so on are counted from today. Whenever a task has a due date, the app offers an iPhone reminder button after the change is applied, so you do not need to ask; just mention the due date in your short sentence. Use set_reminder only for an existing task.
+10. Full suitcases: stats.perSuitcase shows which suitcases are marked full. People often describe a suitcase by its owner or colour (for example "Esha's American Tourister bag"), so map it to the best matching suitcase. If the user asks to add or move something into a suitcase that is marked full, still propose it, and say in one short sentence that the suitcase is marked full. The app will ask the user to confirm.
 8. Suitcase weights: use stats.weights and the weightKg of each entry in stats.perSuitcase, which are read from the weight the user wrote in the suitcase name. For "how much do my bags weigh", give each suitcase with its weight, the exact total from stats.weights.totalKg, and list the suitcases with no weight in their name as "weight not written". Never guess a weight. These are the weights the user noted, not live scale readings.`;
-const AI_SPOKEN_HINT = '(This is a spoken, hands-free conversation, so talk the way a friendly person would: casual and warm, short sentences, contractions like I\'ll and you\'ve, and no symbols, bullets, numbering or emoji. Start with the answer. Say lists as a sentence, for example "You\'ve got three tasks in General: book a cab, buy a SIM and print the tickets", with at most 6 entries, then say how many more are on the screen. Say weights and numbers plainly, like 91 kilos. When you propose changes, make the reply just one short friendly sentence of context, for example a name mapping like "I took Motion to mean Bhushan", or nothing at all; do not list the changes yourself because the app reads them out. If the request has a deadline, mention it, for example "Sure, that\'s due January first".)';
+const AI_SPOKEN_HINT = '(This is a spoken, hands-free conversation, so talk the way a friendly person would: casual and warm, short sentences, contractions like I\'ll and you\'ve, and no symbols, bullets, numbering or emoji. Start with the answer. Say lists as a sentence, for example "You\'ve got three tasks in General: book a cab, buy a SIM and print the tickets", with at most 6 entries, then say how many more are on the screen. Still fill in the table field for any list, because the screen shows the full table; in your reply just say how many there are and read the first few. Say weights and numbers plainly, like 91 kilos. When you propose changes, make the reply just one short friendly sentence of context, for example a name mapping like "I took Motion to mean Bhushan", or nothing at all; do not list the changes yourself because the app reads them out. If the request has a deadline, mention it, for example "Sure, that\'s due January first".)';
 const AI_EXAMPLES = [
     'List my tasks in General',
     'What is still not packed?',
@@ -2121,6 +2169,7 @@ function aiDescribeBase(a) {
         case 'update_task': return '✏️ Task ' + q(a.text) + (a.newText ? ' → ' + q(a.newText) : '') + (a.category ? ' · move to ' + aiStr(a.category, 60) : '') + (aiNorm(a.due) === 'none' ? ' · remove due date' : (aiDateOk(aiStr(a.due, 10)) ? ' · ⏰ due ' + prettyDay(aiStr(a.due, 10)) : ''));
         case 'delete_task': return '🗑 Delete task ' + q(a.text);
         case 'add_bag': return '🧳 New suitcase ' + q(a.name);
+        case 'set_bag_full': return a.full === false ? '✅ Suitcase ' + q(a.name) + ' has room again' : '🚫 Mark suitcase ' + q(a.name) + ' as full';
         case 'rename_bag': return '✏️ Rename suitcase ' + q(a.name) + ' → ' + q(a.newName);
         case 'add_person': return '👤 New person ' + q(a.name);
         case 'add_item': return '🎁 Add ' + q(a.name) + (Number(a.qty) > 1 ? ' ×' + Math.min(10, Math.round(a.qty)) : '') + ' → ' + bag(a.bag)
@@ -2203,6 +2252,12 @@ function applyAiActions(S, actions, pick) {
                     if (S.bags.some((x) => x.id !== b.id && aiNorm(x.name) === aiNorm(nn))) return { ok: false, msg: 'that name is already used' };
                     const bg = S.bags.find((x) => x.id === b.id); bg.name = nn;
                     return { ok: true, msg: 'renamed', focus: { tab: 'bags', bag: b.id } };
+                }
+                case 'set_bag_full': {
+                    const b = aiBagId(S, a.name); if (b.err || !b.id) return { ok: false, msg: b.err || 'pick a suitcase' };
+                    const bg = S.bags.find((x) => x.id === b.id);
+                    if (a.full === false) delete bg.full; else bg.full = true;
+                    return { ok: true, msg: a.full === false ? 'no longer full' : 'marked full', focus: { tab: 'bags', bag: b.id } };
                 }
                 case 'add_bag': case 'add_person': {
                     const list = a.type === 'add_bag' ? S.bags : S.people, name = aiStr(a.name, 60);
@@ -2331,7 +2386,7 @@ function aiContext() {
             giftUnitsNotInSuitcase: sumQ(state.items.filter((i) => i.personId && !hasBag(i))),
             tasksTotal: allT.length, tasksDone: allT.filter((t) => t.done).length,
             documentsTotal: s.docTotal, documentsReady: s.docDone,
-            perSuitcase: weighed.map(({ b, kg }) => { const l = state.items.filter((i) => i.bagId === b.id); return { suitcase: b.name, units: sumQ(l), packed: sumQ(l.filter((i) => i.packed)), weightKg: kg }; }),
+            perSuitcase: weighed.map(({ b, kg }) => { const l = state.items.filter((i) => i.bagId === b.id); return { suitcase: b.name, units: sumQ(l), packed: sumQ(l.filter((i) => i.packed)), weightKg: kg, full: !!b.full }; }),
             weights: {
                 totalKg: Math.round(withKg.reduce((t, x) => t + x.kg, 0) * 10) / 10,
                 suitcasesWithWeight: withKg.length,
@@ -2349,12 +2404,37 @@ function aiContext() {
     };
 }
 
+// A list from Gemini, cleaned up so it can be drawn as a table
+function aiCleanTable(t) {
+    if (!t || !Array.isArray(t.columns) || !Array.isArray(t.rows)) return null;
+    const cols = t.columns.slice(0, 6).map((c) => aiStr(c, 40).replace(/\*\*/g, ''));
+    if (!cols.length || cols.every((c) => !c)) return null;
+    const rows = t.rows.filter((r) => Array.isArray(r)).slice(0, 80)
+        .map((r) => cols.map((_, i) => aiStr(r[i], 120).replace(/\*\*/g, '')));
+    if (!rows.length) return null;
+    return { title: aiStr(t.title, 80).replace(/\*\*/g, ''), columns: cols, rows };
+}
+
+function aiTableHtml(tb) {
+    if (!tb) return '';
+    const head = '<th class="n">#</th>' + tb.columns.map((c) => `<th>${esc(c)}</th>`).join('');
+    const body = tb.rows.map((r, i) => `<tr><td class="n">${i + 1}</td>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+    return `<div class="ai-tablewrap">${tb.title ? `<div class="ai-tabletitle">${esc(tb.title)}</div>` : ''}<div class="ai-tablescroll"><table class="ai-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div><div class="ai-tablecount">${tb.rows.length} row${tb.rows.length === 1 ? '' : 's'}</div></div>`;
+}
+
+// The table as plain text, so follow-up requests can refer to "the second one"
+function aiTableText(tb) {
+    if (!tb) return '';
+    return ' [Table shown' + (tb.title ? ' "' + tb.title + '"' : '') + ' with columns ' + tb.columns.join(' | ') + '. Numbered rows: '
+        + tb.rows.slice(0, 60).map((r, i) => (i + 1) + ') ' + r.join(' | ')).join('; ') + ']';
+}
+
 function aiParsePlan(text) {
     const raw = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
     const obj = JSON.parse(raw);
     const actions = (Array.isArray(obj.actions) ? obj.actions : [])
         .filter((a) => a && AI_TYPES.includes(a.type)).slice(0, 30);
-    return { reply: aiStr(obj.reply, 6000).replace(/\*\*/g, '').replace(/^#+\s*/gm, ''), actions };
+    return { reply: aiStr(obj.reply, 6000).replace(/\*\*/g, '').replace(/^#+\s*/gm, ''), actions, table: aiCleanTable(obj.table) };
 }
 
 function aiErrorText(e) {
@@ -2377,7 +2457,7 @@ async function aiAsk() {
         renderAi(true); return null;
     }
     A.thread.forEach((m) => { if (m.role === 'ai' && m.status === 'pending') m.status = 'dismissed'; });
-    const history = A.thread.slice(-8).map((m) => (m.role === 'user' ? 'User: ' : 'Assistant: ') + m.text
+    const history = A.thread.slice(-8).map((m) => (m.role === 'user' ? 'User: ' : 'Assistant: ') + m.text + aiTableText(m.table)
         + (m.role === 'ai' && m.actions && m.actions.length ? ' [' + (m.status === 'applied' ? 'the proposed changes were applied' : 'the proposed changes were NOT applied') + ']' : '')).join('\n');
     const userMsg = { id: uid(), role: 'user', text };
     A.thread.push(userMsg);
@@ -2395,8 +2475,8 @@ async function aiAsk() {
         plan.actions = aiResolveNames(state, plan.actions);
         result = {
             id: uid(), role: 'ai', actions: plan.actions, pick: plan.actions.map(() => true),
-            status: plan.actions.length ? 'pending' : 'info',
-            text: plan.reply || (plan.actions.length ? 'Here is what I propose.' : 'Done.')
+            status: plan.actions.length ? 'pending' : 'info', table: plan.table,
+            text: plan.reply || (plan.actions.length ? 'Here is what I propose.' : (plan.table ? 'Here you go.' : 'Done.'))
         };
         A.thread.push(result);
         // A reminder request changes nothing in your lists, so it is prepared straight away
@@ -2418,6 +2498,8 @@ function aiApply(id, skipConfirm) {
     if (!m) return null;
     const delN = m.actions.filter((a, i) => m.pick[i] && AI_DELETES.includes(a.type)).length;
     if (delN && !skipConfirm && !confirm('This will delete ' + delN + ' thing' + (delN === 1 ? '' : 's') + '. You can undo straight afterwards. Continue?')) return null;
+    const fullN = aiFullHits(m);
+    if (fullN.length && !skipConfirm && !confirm('“' + fullN[0].name + '” is marked full. The bag is full, do you really want to add more to it?')) return null;
     const snapshot = JSON.stringify(state);
     const results = applyAiActions(state, m.actions, m.pick);
     const okN = results.filter((r) => r.ok).length;
@@ -2516,11 +2598,26 @@ function aiUndo(skipConfirm) {
     return true;
 }
 
+// Actions in a proposal that would put something into a suitcase you marked as full
+function aiFullHits(m) {
+    const hits = [];
+    m.actions.forEach((a, i) => {
+        if (!m.pick[i] || (a.type !== 'add_item' && a.type !== 'move_item')) return;
+        if (AI_POOL.includes(aiNorm(a.bag))) return;
+        const b = aiBagId(state, a.bag); if (b.err || !b.id) return;
+        const bg = state.bags.find((x) => x.id === b.id); if (!bg || !bg.full) return;
+        if (a.type === 'move_item') { const it = aiItem(state, a); if (!it.err && it.hit && it.hit.bagId === b.id) return; }
+        hits.push({ i, name: bg.name });
+    });
+    return hits;
+}
+
 function aiPreview(m) {
     const dry = applyAiActions(JSON.parse(JSON.stringify(state)), m.actions, m.pick);
+    const fullAt = {}; aiFullHits(m).forEach((h) => { fullAt[h.i] = h.name; });
     const rows = m.actions.map((a, i) => {
-        const r = dry[i], del = AI_DELETES.includes(a.type);
-        const st = !m.pick[i] ? '' : (r.ok ? `<span class="ai-ok">${esc(/capped|new category/.test(r.msg) ? r.msg : 'ready')}</span>` : `<span class="ai-bad">⚠️ ${esc(r.msg)}</span>`);
+        const r = dry[i], del = AI_DELETES.includes(a.type) || fullAt[i] !== undefined;
+        const st = !m.pick[i] ? '' : (fullAt[i] !== undefined ? '<span class="ai-bad">🚫 ' + esc(fullAt[i]) + ' is marked full</span>' : r.ok ? `<span class="ai-ok">${esc(/capped|new category/.test(r.msg) ? r.msg : 'ready')}</span>` : `<span class="ai-bad">⚠️ ${esc(r.msg)}</span>`);
         return `<label class="ai-row ${del ? 'ai-del' : ''}"><input type="checkbox" data-ai-pick="${m.id}|${i}" ${m.pick[i] ? 'checked' : ''}>
             <span class="ai-row-text">${esc(aiDescribe(a))}<br>${st}</span></label>`;
     }).join('');
@@ -2530,11 +2627,12 @@ function aiPreview(m) {
 
 function aiMsgHtml(m) {
     if (m.role === 'user') return `<div class="ai-msg me">${esc(m.text)}</div>`;
-    let h = `<div class="ai-msg bot">${esc(m.text)}</div>`;
+    let h = `<div class="ai-msg bot">${esc(m.text)}</div>` + aiTableHtml(m.table);
     if (m.status === 'pending') {
         const p = aiPreview(m);
-        h += `<div class="ai-list">${p.rows}</div><div class="ai-note">Nothing changes until you tap Apply.</div>
-            <button class="btn primary ai-wide ${p.d ? 'ai-danger' : ''}" data-act="aiApply" data-id="${m.id}" ${p.n ? '' : 'disabled'}>Apply ${p.n} change${p.n === 1 ? '' : 's'}${p.d ? ' (' + p.d + ' deletion' + (p.d === 1 ? '' : 's') + ')' : ''}</button>`;
+        const fh = aiFullHits(m), fnames = Array.from(new Set(fh.map((x) => x.name)));
+        h += `<div class="ai-list">${p.rows}</div>${fh.length ? `<div class="ai-err">⚠️ ${esc(fnames.join(' and '))} ${fnames.length === 1 ? 'is' : 'are'} marked full. Apply only if you really want to add more.</div>` : ''}<div class="ai-note">Nothing changes until you tap Apply.</div>
+            <button class="btn primary ai-wide ${p.d || fh.length ? 'ai-danger' : ''}" data-act="aiApply" data-id="${m.id}" ${p.n ? '' : 'disabled'}>Apply ${p.n} change${p.n === 1 ? '' : 's'}${p.d ? ' (' + p.d + ' deletion' + (p.d === 1 ? '' : 's') + ')' : ''}</button>`;
     } else if (m.status === 'applied') {
         h += '<div class="ai-list">' + m.results.map((x) => `<div class="ai-row"><span class="ai-row-text">${x.r.ok ? '✅' : (x.r.skipped ? '➖' : '⚠️')} ${esc(x.label)}<br>
             <span class="${x.r.ok ? 'ai-ok' : 'ai-bad'}">${esc(x.r.msg)}</span></span></div>`).join('') + '</div>';
@@ -2717,7 +2815,9 @@ function vcIntent(said) {
     const no = /^(no|nope|cancel|never mind|nevermind|stop|skip|don't|do not|leave it|forget it)\b/.test(w);
     const yes = /^(yes|yeah|yep|yup|sure|ok|okay|apply|confirm|go ahead|do it|please do|correct|that is right|sounds good|looks good)\b/.test(w);
     if (no && n <= 6) return 'cancel';
+    if (n <= 6 && /\bdelete\b/.test(w) && /\banyway\b/.test(w)) return 'confirmboth';
     if (n <= 6 && /\bdelete\b/.test(w)) return 'confirmdelete';
+    if (n <= 6 && /\banyway\b/.test(w)) return 'confirmfull';
     if (yes && n <= 5) return 'apply';
     return null;
 }
@@ -2744,6 +2844,7 @@ function vcSayAction(a) {
         case 'update_task': return 'change the task ' + P(a.text) + (a.newText ? ' to ' + P(a.newText) : '') + (a.category ? ', and move it to ' + P(a.category) : '');
         case 'delete_task': return 'delete the task ' + P(a.text);
         case 'add_bag': return 'add a new suitcase called ' + P(a.name);
+        case 'set_bag_full': return a.full === false ? 'mark ' + P(a.name) + ' as having room again' : 'mark ' + P(a.name) + ' as full';
         case 'rename_bag': return 'rename ' + P(a.name) + ' to ' + P(a.newName);
         case 'add_person': return 'add ' + P(a.name) + ' as a new person';
         case 'add_item': {
@@ -2782,6 +2883,12 @@ function vcProposalText(m) {
         t += del
             ? ' Heads up, that deletes ' + (del === 1 ? 'one thing' : del + ' things') + '. If you\'re sure, say yes delete. Otherwise say cancel.'
             : ' ' + vcPick(['Want me to go ahead?', 'Shall I do it?', 'Sound good?']);
+        const fh = aiFullHits(m);
+        if (fh.length) {
+            const fn = Array.from(new Set(fh.map((x) => aiPlain(x.name))));
+            t = t.replace(/ (Want me to go ahead\?|Shall I do it\?|Sound good\?)$/, '');
+            t += ' Heads up, ' + fn.join(' and ') + (fn.length === 1 ? ' is' : ' are') + ' marked full. Do you really want to add more? If so, say add anyway. Otherwise say cancel.';
+        }
     }
     if (bad.length) t += ' ' + (good.length ? 'One thing I can\'t do: ' : 'I can\'t do that: ') + aiPlain(bad[0].r.msg) + '.';
     if (!good.length) t += ' So nothing to apply yet. Tell me a bit more, or say cancel.';
@@ -2835,9 +2942,12 @@ async function vcLoop(run) {
         const intent = vcIntent(said);
         if (pend && intent) {
             const hasDel = pend.actions.some((a, i) => pend.pick[i] && AI_DELETES.includes(a.type));
+            const hasFull = aiFullHits(pend).length > 0;
             vcPhase('speaking');
             if (intent === 'cancel') { pend.status = 'dismissed'; renderAi(true); await aiSpeak(vcPick(['No problem, I cancelled that.', 'Okay, never mind.', 'Sure, cancelled.'])); continue; }
-            if (hasDel && intent === 'apply') { await aiSpeak("Careful, that one deletes something. Say yes delete if you're sure, or cancel."); continue; }
+            const delOk = !hasDel || intent === 'confirmdelete' || intent === 'confirmboth', fullOk = !hasFull || intent === 'confirmfull' || intent === 'confirmboth';
+            if (!delOk) { await aiSpeak("Careful, that one deletes something. Say yes delete if you're sure, or cancel."); continue; }
+            if (!fullOk) { await aiSpeak("That suitcase is marked full. Say add anyway if you still want to, or cancel."); continue; }
             const res = aiApply(pend.id, true);
             await aiSpeak(res && res.ok
                 ? vcPick(['Done.', 'All set.', 'Okay, done.']) + ' ' + (res.ok === 1 ? 'I made that change.' : 'I made ' + res.ok + ' changes.') + (res.bad ? ' ' + res.bad + ' didn\'t work out.' : '') + (res.remind ? ' I put a reminder button on the screen. Tap it to add it to your iPhone.' : '') + ' Say undo if you change your mind.'
@@ -2852,7 +2962,7 @@ async function vcLoop(run) {
         if (!alive()) return;
         vcPhase('speaking');
         if (!m) { await aiSpeak(aiPlain(A.error) || 'Sorry, something went wrong. Could you say that again?'); continue; }
-        await aiSpeak(m.status === 'pending' ? vcProposalText(m) : vcSpeakReply(m.text) + (m.status === 'applied' && m.results.some((x) => x.r && x.r.remind) ? ' I put the reminder button on the screen. Tap it to add it to your iPhone.' : ''));
+        await aiSpeak(m.status === 'pending' ? vcProposalText(m) : vcSpeakReply(m.text) + (m.table ? ' The full list is in a table on the screen.' : '') + (m.status === 'applied' && m.results.some((x) => x.r && x.r.remind) ? ' I put the reminder button on the screen. Tap it to add it to your iPhone.' : ''));
     }
 }
 
