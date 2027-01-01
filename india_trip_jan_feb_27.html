@@ -240,6 +240,15 @@ body.ai-open .ai-fab { display: none; }
 .ai-mic.on { background: var(--red); color: #fff; font-size: 14px; animation: aiPulse 1.1s ease-in-out infinite; }
 @keyframes aiPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
 .ai-fine { font-size: 11px; color: var(--muted); margin-top: 12px; }
+.due { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; margin-top: 4px; background: var(--tag); color: var(--tagText); }
+.due.over { background: var(--warnBg); color: var(--red); }
+.bell { border: none; background: transparent; font-size: 20px; min-width: 40px; min-height: 40px; cursor: pointer; }
+.ai-remind { border: 1.5px solid var(--accent); color: var(--accent); background: transparent; }
+#remindDialog .rm-title { font-weight: 700; margin-bottom: 10px; }
+#remindDialog .rm-row { display: flex; gap: 8px; margin-bottom: 10px; }
+#remindDialog .rm-row label { flex: 1; min-width: 0; }
+#remindDialog details { font-size: 13px; color: var(--muted); margin-top: 10px; }
+#remindDialog details ol { padding-left: 18px; margin: 6px 0; }
 .ai-voicepick { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
 .ai-voicepick select { flex: 1; min-width: 0; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 
@@ -463,13 +472,41 @@ dialog input, dialog select { width: 100%; margin-top: 4px; }
         <label>Category
             <select id="tkCat"></select>
         </label>
+        <label>Due date (optional)
+            <input type="date" id="tkDue">
+        </label>
         <div class="dlg-actions">
+            <button type="button" class="btn" data-act="taskRemind">🔔 Remind me</button>
             <button type="button" class="btn danger" data-act="taskDelete">Delete</button>
             <span class="spacer"></span>
             <button type="button" class="btn" data-act="taskCancel">Cancel</button>
             <button type="submit" class="btn primary">Save</button>
         </div>
     </form>
+</dialog>
+
+<dialog id="remindDialog">
+    <div class="rm-title" id="rmTitle"></div>
+    <div class="rm-row">
+        <label>Date <input type="date" id="rmDate"></label>
+        <label>Time <input type="time" id="rmTime" value="09:00"></label>
+    </div>
+    <div class="dlg-actions" style="flex-wrap:wrap">
+        <button type="button" class="btn primary" data-act="remindIcs">📅 Calendar alert</button>
+        <button type="button" class="btn primary" data-act="remindShortcut">✅ Reminders app</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-act="remindCancel">Cancel</button>
+    </div>
+    <details><summary>How these work</summary>
+        <p><b>Calendar alert</b> works right away: your iPhone shows an “Add to Calendar” sheet with an alert at the time you chose.</p>
+        <p><b>Reminders app</b> needs a one-time Shortcut called <b>Add Checklist Reminder</b>:</p>
+        <ol><li>Open Shortcuts, tap +, and name it <b>Add Checklist Reminder</b>.</li>
+        <li>Add <b>Get Dictionary from Input</b> (input: Shortcut Input).</li>
+        <li>Add <b>Get Dictionary Value</b> for key <b>title</b>, then <b>Set Variable</b> called Title.</li>
+        <li>Add <b>Get Dictionary Value</b> for key <b>due</b>, then <b>Get Dates from Input</b>, then <b>Set Variable</b> called When.</li>
+        <li>Add <b>Add New Reminder</b>: Title = Title, and under Show More set Due Date = When and Alert to At Time of Due Date.</li></ol>
+        <p>After that, this button adds the reminder in one tap.</p>
+    </details>
 </dialog>
 
 <dialog id="catDialog">
@@ -1223,7 +1260,66 @@ function taskRow(t) {
     return `<li class="item ${t.done ? 'given' : ''}" data-id="${t.id}" data-task="1">
         <span class="drag-handle" title="Drag to another category" aria-label="Drag to another category">⋮⋮</span>
         <label class="chk"><input type="checkbox" data-act="task" data-id="${t.id}" ${t.done ? 'checked' : ''}>Done</label>
-        <div class="item-main" data-act="editTask" data-id="${t.id}" title="Tap to edit"><div class="item-text"><div class="item-name">${esc(t.text)}</div></div><span class="chev">›</span></div></li>`;
+        <div class="item-main" data-act="editTask" data-id="${t.id}" title="Tap to edit"><div class="item-text"><div class="item-name">${esc(t.text)}</div>${dueChip(t)}</div><span class="chev">›</span></div>
+        <button class="bell" data-act="remindTask" data-id="${t.id}" aria-label="Set a reminder" title="Set a reminder">🔔</button></li>`;
+}
+
+// ---------- Due dates and reminders ----------
+const REMINDER_SHORTCUT = 'Add Checklist Reminder';
+function prettyDay(iso) {
+    try { return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return iso; }
+}
+function dueChip(t) {
+    if (!t.due) return '';
+    const over = !t.done && t.due < todayIso();
+    return `<span class="due ${over ? 'over' : ''}">⏰ ${over ? 'Overdue · ' : 'Due '}${esc(prettyDay(t.due))}</span>`;
+}
+const pad2 = (n) => String(n).padStart(2, '0');
+// A reminder time that is not in the past: if the chosen moment has gone, use the next full hour
+function remindDefaults(due, time) {
+    const now = new Date();
+    let d = /^\d{4}-\d{2}-\d{2}$/.test(due || '') ? due : todayIso();
+    let t = /^\d{1,2}:\d{2}$/.test(time || '') ? time.padStart(5, '0') : '09:00';
+    if (new Date(d + 'T' + t + ':00').getTime() < now.getTime() + 5 * 60000) {
+        const n = new Date(now); n.setHours(now.getHours() + 1, 0, 0, 0);
+        d = isoOf(n.getFullYear(), n.getMonth(), n.getDate()); t = pad2(n.getHours()) + ':00';
+    }
+    return { date: d, time: t };
+}
+function openRemind(title, due, time) {
+    const r = remindDefaults(due, time);
+    ui.remind = { title: String(title || '').slice(0, 200) };
+    $('rmTitle').textContent = '🔔 ' + ui.remind.title;
+    $('rmDate').value = r.date; $('rmTime').value = r.time;
+    $('remindDialog').showModal();
+}
+function remindValues() {
+    const date = $('rmDate').value, time = $('rmTime').value || '09:00';
+    if (!date) { alert('Pick a date for the reminder.'); return null; }
+    return { title: ui.remind.title, date, time };
+}
+function icsEsc(t) { return String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n'); }
+function buildIcs(v) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const start = v.date.replace(/-/g, '') + 'T' + v.time.replace(':', '') + '00';
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//India Trip Checklist//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+        'UID:reminder-' + uid() + '@indiatripchecklist', 'DTSTAMP:' + stamp, 'DTSTART:' + start, 'DURATION:PT15M',
+        'SUMMARY:' + icsEsc('⏰ ' + v.title), 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(v.title), 'END:VALARM',
+        'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+}
+function shortcutUrl(v) {
+    const payload = JSON.stringify({ title: v.title, due: v.date + ' ' + v.time, notes: 'From India Trip Checklist' });
+    return 'shortcuts://run-shortcut?name=' + encodeURIComponent(REMINDER_SHORTCUT) + '&input=text&text=' + encodeURIComponent(payload);
+}
+function sendIcs(v) {
+    const ics = buildIcs(v);
+    if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        window.location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+    } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'reminder.ics';
+        document.body.appendChild(a); a.click(); a.remove();
+    }
 }
 
 function renderTasks() {
@@ -1260,6 +1356,7 @@ function openTaskDialog(id) {
     $('tkText').value = f.task.text;
     $('tkCat').innerHTML = state.taskCats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
     $('tkCat').value = f.cat.id;
+    $('tkDue').value = f.task.due || '';
     $('taskDialog').showModal();
 }
 
@@ -1270,6 +1367,7 @@ function saveTaskDialog(e) {
     const f = findTask(ui.taskEditId);
     if (!f) return;
     f.task.text = text;
+    if ($('tkDue').value) f.task.due = $('tkDue').value; else delete f.task.due;
     const dest = state.taskCats.find((c) => c.id === $('tkCat').value);
     if (dest && dest.id !== f.cat.id) {
         f.cat.tasks = f.cat.tasks.filter((t) => t.id !== f.task.id);
@@ -1535,6 +1633,16 @@ const clickActs = {
     },
     editTask: (id) => { openTaskDialog(id); return true; },
     taskCancel: () => { $('taskDialog').close(); return true; },
+    taskRemind: () => { const f = findTask(ui.taskEditId); if (!f) return true; $('taskDialog').close(); openRemind(f.task.text, f.task.due, ''); return true; },
+    remindTask: (id) => { const f = findTask(id); if (f) openRemind(f.task.text, f.task.due, ''); return true; },
+    remindGo: (id) => {
+        const [mid, idx] = String(id).split(':'), m = ui.ai.thread.find((x) => x.id === mid), x = m && m.results && m.results[Number(idx)];
+        if (x && x.r && x.r.remind) openRemind(x.r.remind.title, x.r.remind.due, x.r.remind.time);
+        return true;
+    },
+    remindCancel: () => { $('remindDialog').close(); return true; },
+    remindIcs: () => { const v = remindValues(); if (!v) return true; $('remindDialog').close(); sendIcs(v); return true; },
+    remindShortcut: () => { const v = remindValues(); if (!v) return true; $('remindDialog').close(); window.location.href = shortcutUrl(v); return true; },
     taskDelete: () => {
         const f = findTask(ui.taskEditId);
         if (!f || !confirm('Delete this task?')) return true;
@@ -1759,7 +1867,7 @@ function endDrag(e, cancelled) {
 <script>
 // Gemini assistant: ONE chat for everything. Ask for a list or a summary, then add, change or delete things.
 // Gemini only PROPOSES changes. Nothing is saved until you tick what you want and tap Apply, and Undo is available straight after.
-const AI_TYPES = ['add_task', 'add_task_category', 'complete_task', 'update_task', 'delete_task',
+const AI_TYPES = ['add_task', 'add_task_category', 'complete_task', 'update_task', 'delete_task', 'set_reminder',
     'add_bag', 'rename_bag', 'add_person', 'add_item', 'update_item', 'move_item', 'set_item_packed', 'delete_item',
     'add_trip_stop', 'delete_trip_stop', 'add_document', 'delete_document', 'add_link', 'delete_link'];
 const AI_DELETES = ['delete_task', 'delete_item', 'delete_trip_stop', 'delete_document', 'delete_link'];
@@ -1777,7 +1885,8 @@ const AI_SCHEMA = {
                     name: AI_STR, newName: AI_STR, text: AI_STR, newText: AI_STR,
                     category: AI_STR, fromCategory: AI_STR, bag: AI_STR, fromBag: AI_STR,
                     person: AI_STR, giftFor: AI_STR, qty: { type: 'integer' }, packed: { type: 'boolean' },
-                    place: AI_STR, from: AI_STR, to: AI_STR, note: AI_STR, where: AI_STR, url: AI_STR
+                    place: AI_STR, from: AI_STR, to: AI_STR, note: AI_STR, where: AI_STR, url: AI_STR,
+                    due: AI_STR, time: AI_STR, remind: { type: 'boolean' }
                 },
                 required: ['type']
             }
@@ -1790,10 +1899,11 @@ Always answer with JSON containing "reply" and "actions".
 "reply": your answer as plain text for a phone screen. If the user asks to see a list, put the list in the reply: one line per entry starting with "• ", and short titles on their own line. Use the exact numbers in "stats" for totals. No markdown symbols (no ** or #). If you propose changes, also say in one short sentence what you propose.
 "actions": changes you propose (an empty array when the user only asked a question). Nothing changes until the user approves them.
 Action types and fields:
-- add_task: text (required), category (existing task category name, or a new one; if empty the first category is used)
+- add_task: text (required), category (existing task category name, or a new one; if empty the first category is used), due (YYYY-MM-DD, when the user gives a deadline), remind (true only if the user asks to be reminded)
 - add_task_category: name
 - complete_task: text, category (optional, to pick the right task)
-- update_task: text (the existing task), newText (new wording, optional), category (category to move it to, optional), fromCategory (optional, to pick the right task)
+- update_task: text (the existing task), newText (new wording, optional), category (category to move it to, optional), fromCategory (optional, to pick the right task), due (YYYY-MM-DD, or "none" to remove the due date; optional)
+- set_reminder: text (the existing task), category (optional), due (YYYY-MM-DD, optional, defaults to the task's due date), time (HH:MM 24-hour, optional, default 09:00). Use this when the user asks to be reminded about a task that already exists. The app then shows a button that puts the reminder on their iPhone.
 - delete_task: text, category (optional, to pick the right task)
 - add_bag: name (a new suitcase)
 - rename_bag: name (the existing suitcase), newName (its new full name; use this to add or change a weight in the name, e.g. "Parents - Red Bag 15 Kg")
@@ -1817,8 +1927,9 @@ Rules:
 5. Only delete what the user clearly asked to delete, and nothing else. You cannot delete suitcases, people or task categories: tell the user to do that in the Manage tab. You can rename a suitcase with rename_bag when the user asks, for example to add its weight. Keep the rest of the name unchanged.
 6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.
 7. Match by meaning, not only by exact words. When the user asks to list, find or count things ("list baby food", "what snacks do I have", "show medicines", "anything for kids"), go through EVERY item, task and document and include each one that belongs to that kind of thing, even when the words differ: baby food includes baby formula, Cerelac, milk powder, baby cereal and purees; snacks include chips, namkeen, biscuits, chocolates and dry fruits; medicines include tablets, syrups, Crocin, vitamins. Also catch spelling variants and singular or plural. If something is only loosely related (for example a baby toy when asked for baby food), list it separately under "Possibly related". If nothing matches, say so and name the closest entries.
+9. Deadlines: when the user gives a deadline for a task, set "due" using today from the Context. "before the 2nd of Jan" means due the day before (2027-01-01); "by" or "on" a date means that date; "tomorrow", "next Friday" and so on are counted from today. Whenever a task has a due date, the app offers an iPhone reminder button after the change is applied, so you do not need to ask; just mention the due date in your short sentence. Use set_reminder only for an existing task.
 8. Suitcase weights: use stats.weights and the weightKg of each entry in stats.perSuitcase, which are read from the weight the user wrote in the suitcase name. For "how much do my bags weigh", give each suitcase with its weight, the exact total from stats.weights.totalKg, and list the suitcases with no weight in their name as "weight not written". Never guess a weight. These are the weights the user noted, not live scale readings.`;
-const AI_SPOKEN_HINT = '(This is a spoken, hands-free conversation, so talk the way a friendly person would: casual and warm, short sentences, contractions like I\'ll and you\'ve, and no symbols, bullets, numbering or emoji. Start with the answer. Say lists as a sentence, for example "You\'ve got three tasks in General: book a cab, buy a SIM and print the tickets", with at most 6 entries, then say how many more are on the screen. Say weights and numbers plainly, like 91 kilos. When you propose changes, make the reply just one short friendly sentence of context, for example a name mapping like "I took Motion to mean Bhushan", or nothing at all; do not list the changes yourself because the app reads them out.)';
+const AI_SPOKEN_HINT = '(This is a spoken, hands-free conversation, so talk the way a friendly person would: casual and warm, short sentences, contractions like I\'ll and you\'ve, and no symbols, bullets, numbering or emoji. Start with the answer. Say lists as a sentence, for example "You\'ve got three tasks in General: book a cab, buy a SIM and print the tickets", with at most 6 entries, then say how many more are on the screen. Say weights and numbers plainly, like 91 kilos. When you propose changes, make the reply just one short friendly sentence of context, for example a name mapping like "I took Motion to mean Bhushan", or nothing at all; do not list the changes yourself because the app reads them out. If the request has a deadline, mention it, for example "Sure, that\'s due January first".)';
 const AI_EXAMPLES = [
     'List my tasks in General',
     'What is still not packed?',
@@ -2003,10 +2114,11 @@ function aiDescribeBase(a) {
     const bag = (b) => (AI_POOL.includes(aiNorm(b)) ? 'Not in a suitcase yet' : aiStr(b, 60));
     const where = (a.person ? ' · for ' + aiStr(a.person, 40) : '') + (aiNorm(a.fromBag) ? ' · in ' + bag(a.fromBag) : '');
     switch (a.type) {
-        case 'add_task': return '📝 Add task ' + q(a.text) + (a.category ? ' in ' + aiStr(a.category, 60) : '');
+        case 'add_task': return '📝 Add task ' + q(a.text) + (a.category ? ' in ' + aiStr(a.category, 60) : '') + (aiDateOk(aiStr(a.due, 10)) ? ' · ⏰ due ' + prettyDay(aiStr(a.due, 10)) : '');
+        case 'set_reminder': return '🔔 Reminder for task ' + q(a.text) + (aiDateOk(aiStr(a.due, 10)) ? ' · ' + prettyDay(aiStr(a.due, 10)) : '') + (a.time ? ' ' + aiStr(a.time, 5) : '');
         case 'add_task_category': return '🗂 New task category ' + q(a.name);
         case 'complete_task': return '✅ Mark task ' + q(a.text) + ' done';
-        case 'update_task': return '✏️ Task ' + q(a.text) + (a.newText ? ' → ' + q(a.newText) : '') + (a.category ? ' · move to ' + aiStr(a.category, 60) : '');
+        case 'update_task': return '✏️ Task ' + q(a.text) + (a.newText ? ' → ' + q(a.newText) : '') + (a.category ? ' · move to ' + aiStr(a.category, 60) : '') + (aiNorm(a.due) === 'none' ? ' · remove due date' : (aiDateOk(aiStr(a.due, 10)) ? ' · ⏰ due ' + prettyDay(aiStr(a.due, 10)) : ''));
         case 'delete_task': return '🗑 Delete task ' + q(a.text);
         case 'add_bag': return '🧳 New suitcase ' + q(a.name);
         case 'rename_bag': return '✏️ Rename suitcase ' + q(a.name) + ' → ' + q(a.newName);
@@ -2039,8 +2151,11 @@ function applyAiActions(S, actions, pick) {
                     if (!text) return { ok: false, msg: 'no task text' };
                     const c = aiTaskCat(S, a.category);
                     const nt = { id: uid(), text, done: false };
+                    const due = aiDateOk(aiStr(a.due, 10)) ? aiStr(a.due, 10) : '';
+                    if (due) nt.due = due;
                     c.cat.tasks.push(nt);
-                    return { ok: true, msg: c.created ? 'added (new category ' + c.cat.name + ')' : 'added', focus: { tab: 'tasks', cat: c.cat.id, task: nt.id } };
+                    const rem = (due || a.remind === true) && a.remind !== false ? { title: text, due, time: aiStr(a.time, 5) } : null;
+                    return { ok: true, msg: (c.created ? 'added (new category ' + c.cat.name + ')' : 'added') + (due ? ', due ' + prettyDay(due) : ''), focus: { tab: 'tasks', cat: c.cat.id, task: nt.id }, remind: rem };
                 }
                 case 'add_task_category': {
                     const name = aiStr(a.name, 60);
@@ -2064,10 +2179,18 @@ function applyAiActions(S, actions, pick) {
                         if (!d.hit) return { ok: false, msg: 'no task category called "' + a.category + '"' };
                         dest = d.hit;
                     }
-                    if (!newText && !(dest && dest !== r.cat)) return { ok: false, msg: 'nothing to change' };
+                    const dueRaw = aiNorm(a.due), dueSet = dueRaw !== 'none' && aiDateOk(aiStr(a.due, 10)), dueClear = dueRaw === 'none';
+                    if (!newText && !(dest && dest !== r.cat) && !dueSet && !dueClear) return { ok: false, msg: 'nothing to change' };
+                    if (dueSet) r.task.due = aiStr(a.due, 10);
+                    if (dueClear) delete r.task.due;
                     if (newText) r.task.text = newText;
                     if (dest && dest !== r.cat) { r.cat.tasks.splice(r.cat.tasks.indexOf(r.task), 1); dest.tasks.push(r.task); }
-                    return { ok: true, msg: 'updated', focus: { tab: 'tasks', cat: (dest || r.cat).id, task: r.task.id } };
+                    return { ok: true, msg: 'updated', focus: { tab: 'tasks', cat: (dest || r.cat).id, task: r.task.id }, remind: dueSet && a.remind !== false ? { title: r.task.text, due: r.task.due, time: aiStr(a.time, 5) } : null };
+                }
+                case 'set_reminder': {
+                    const r = aiTask(S, a.text, a.category || a.fromCategory); if (r.err) return { ok: false, msg: r.err };
+                    const due = aiDateOk(aiStr(a.due, 10)) ? aiStr(a.due, 10) : (r.task.due || '');
+                    return { ok: true, msg: 'reminder ready: tap the button below', focus: { tab: 'tasks', cat: r.cat.id, task: r.task.id }, remind: { title: r.task.text, due, time: aiStr(a.time, 5) } };
                 }
                 case 'delete_task': {
                     const r = aiTask(S, a.text, a.category); if (r.err) return { ok: false, msg: r.err };
@@ -2218,7 +2341,7 @@ function aiContext() {
         },
         suitcases: state.bags.map((b) => b.name),
         people: state.people.map((p) => p.name),
-        taskCategories: state.taskCats.map((c) => ({ name: c.name, tasks: c.tasks.map((t) => ({ text: t.text, done: !!t.done })) })),
+        taskCategories: state.taskCats.map((c) => ({ name: c.name, tasks: c.tasks.map((t) => ({ text: t.text, done: !!t.done, due: t.due || undefined })) })),
         items: state.items.slice(0, 400).map((i) => ({ name: i.name, qty: qtyOf(i), suitcase: bagOf(i), giftFor: personName(i.personId) || null, packed: !!i.packed, given: !!i.given })),
         trip: tripSorted().map((t) => ({ place: t.place, from: t.from, to: t.to, note: aiRedact(t.note).slice(0, 160) })),
         documents: state.docs.map((d) => ({ name: aiRedact(d.name).slice(0, 120), category: d.category || '', where: d.where || '', ready: !!d.done, attachedFiles: (d.files || []).length })),
@@ -2276,6 +2399,8 @@ async function aiAsk() {
             text: plan.reply || (plan.actions.length ? 'Here is what I propose.' : 'Done.')
         };
         A.thread.push(result);
+        // A reminder request changes nothing in your lists, so it is prepared straight away
+        if (result.actions.length && result.actions.every((a) => a.type === 'set_reminder')) aiApply(result.id, true);
         if (A.min && !(A.vc && A.vc.on)) A.min = false;
     } catch (e) {
         A.thread = A.thread.filter((m) => m !== userMsg);
@@ -2302,11 +2427,11 @@ function aiApply(id, skipConfirm) {
         A.undo = { id: m.id, snapshot }; save();
         const f = aiPickFocus(results);
         if (f) aiGoto(f); else renderAll();
-        if (window.innerWidth <= 600) A.min = true;
+        if (window.innerWidth <= 600 && !results.some((r) => r.remind)) A.min = true;
     }
     toast(okN ? 'Gemini: applied ' + okN + ' change' + (okN === 1 ? '' : 's') : 'Nothing was applied');
     renderAi(true);
-    return { ok: okN, bad: results.filter((r) => !r.ok && !r.skipped).length };
+    return { ok: okN, bad: results.filter((r) => !r.ok && !r.skipped).length, remind: results.filter((r) => r.remind).length };
 }
 
 // ---------- After a change: jump to it in the main area and highlight it ----------
@@ -2413,7 +2538,13 @@ function aiMsgHtml(m) {
     } else if (m.status === 'applied') {
         h += '<div class="ai-list">' + m.results.map((x) => `<div class="ai-row"><span class="ai-row-text">${x.r.ok ? '✅' : (x.r.skipped ? '➖' : '⚠️')} ${esc(x.label)}<br>
             <span class="${x.r.ok ? 'ai-ok' : 'ai-bad'}">${esc(x.r.msg)}</span></span></div>`).join('') + '</div>';
-        if (ui.ai.undo && ui.ai.undo.id === m.id) h += '<button class="btn ai-wide" data-act="aiUndo">↩︎ Undo these changes</button>';
+        m.results.forEach((x, i) => {
+            if (x.r && x.r.remind) {
+                const rd = remindDefaults(x.r.remind.due, x.r.remind.time);
+                h += `<button class="btn ai-wide ai-remind" data-act="remindGo" data-id="${m.id}:${i}">🔔 Remind me: ${esc(x.r.remind.title.slice(0, 50))} · ${esc(prettyDay(rd.date))}, ${esc(rd.time)}</button>`;
+            }
+        });
+        if (ui.ai.undo && ui.ai.undo.id === m.id && m.results.some((x) => x.r && x.r.ok && x.r.msg !== 'reminder ready: tap the button below')) h += '<button class="btn ai-wide" data-act="aiUndo">↩︎ Undo these changes</button>';
     } else if (m.status === 'undone') h += '<div class="ai-note">↩︎ Undone</div>';
     else if (m.status === 'dismissed') h += '<div class="ai-note">Not applied</div>';
     return h;
@@ -2606,7 +2737,8 @@ function vcSayAction(a) {
     const bagTxt = (b) => (AI_POOL.includes(aiNorm(b)) ? '' : ' to ' + P(b));
     const dateTxt = (d) => { try { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); } catch (e) { return d; } };
     switch (a.type) {
-        case 'add_task': return 'add ' + P(a.text) + ' to ' + (a.category ? P(a.category) : 'your tasks');
+        case 'add_task': return 'add ' + P(a.text) + ' to ' + (a.category ? P(a.category) : 'your tasks') + (aiDateOk(aiStr(a.due, 10)) ? ', due ' + dateTxt(aiStr(a.due, 10)) + ', and get a reminder ready for your iPhone' : '');
+        case 'set_reminder': return 'get a reminder ready for ' + P(a.text);
         case 'add_task_category': return 'create a task category called ' + P(a.name);
         case 'complete_task': return 'mark ' + P(a.text) + ' as done';
         case 'update_task': return 'change the task ' + P(a.text) + (a.newText ? ' to ' + P(a.newText) : '') + (a.category ? ', and move it to ' + P(a.category) : '');
@@ -2708,7 +2840,7 @@ async function vcLoop(run) {
             if (hasDel && intent === 'apply') { await aiSpeak("Careful, that one deletes something. Say yes delete if you're sure, or cancel."); continue; }
             const res = aiApply(pend.id, true);
             await aiSpeak(res && res.ok
-                ? vcPick(['Done.', 'All set.', 'Okay, done.']) + ' ' + (res.ok === 1 ? 'I made that change.' : 'I made ' + res.ok + ' changes.') + (res.bad ? ' ' + res.bad + ' didn\'t work out.' : '') + ' Say undo if you change your mind.'
+                ? vcPick(['Done.', 'All set.', 'Okay, done.']) + ' ' + (res.ok === 1 ? 'I made that change.' : 'I made ' + res.ok + ' changes.') + (res.bad ? ' ' + res.bad + ' didn\'t work out.' : '') + (res.remind ? ' I put a reminder button on the screen. Tap it to add it to your iPhone.' : '') + ' Say undo if you change your mind.'
                 : "Hmm, I couldn't apply that.");
             continue;
         }
@@ -2720,7 +2852,7 @@ async function vcLoop(run) {
         if (!alive()) return;
         vcPhase('speaking');
         if (!m) { await aiSpeak(aiPlain(A.error) || 'Sorry, something went wrong. Could you say that again?'); continue; }
-        await aiSpeak(m.status === 'pending' ? vcProposalText(m) : vcSpeakReply(m.text));
+        await aiSpeak(m.status === 'pending' ? vcProposalText(m) : vcSpeakReply(m.text) + (m.status === 'applied' && m.results.some((x) => x.r && x.r.remind) ? ' I put the reminder button on the screen. Tap it to add it to your iPhone.' : ''));
     }
 }
 
