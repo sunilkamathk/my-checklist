@@ -240,6 +240,8 @@ body.ai-open .ai-fab { display: none; }
 .ai-mic.on { background: var(--red); color: #fff; font-size: 14px; animation: aiPulse 1.1s ease-in-out infinite; }
 @keyframes aiPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
 .ai-fine { font-size: 11px; color: var(--muted); margin-top: 12px; }
+.ai-voicepick { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.ai-voicepick select { flex: 1; min-width: 0; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 
 /* Tasks categories */
 .hdr-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
@@ -693,8 +695,17 @@ function itemRow(it, showBag, showPerson, handle) {
             <span class="chev">›</span></div></li>`;
 }
 
+// Suitcase sections start collapsed. While searching or filtering they open, so matches stay visible.
+function isCollapsed(key) {
+    const searching = !!ui.q.trim() || ui.filter !== 'all';
+    const isBag = key.indexOf('bag') === 0;
+    if (isBag && searching) return false;
+    if (ui.collapsed[key] !== undefined) return !!ui.collapsed[key];
+    return isBag;
+}
+
 function section(key, title, count, doneCount, itemsHtml, attrs) {
-    const collapsed = ui.collapsed[key] ? 'collapsed' : '';
+    const collapsed = isCollapsed(key) ? 'collapsed' : '';
     const done = count > 0 && doneCount === count ? 'done' : '';
     return `<div class="section ${collapsed}" ${attrs || ''}>
         <div class="section-header" data-act="collapse" data-id="${esc(key)}">
@@ -1491,7 +1502,7 @@ const clickActs = {
     tab: (id) => { ui.tab = id; window.scrollTo(0, 0); return 'view'; },
     menu: () => { setNavMenu(!ui.menuOpen); return true; },
     menuTab: (id) => { ui.tab = id; setNavMenu(false); window.scrollTo(0, 0); return 'view'; },
-    collapse: (id) => { ui.collapsed[id] = !ui.collapsed[id]; return 'view'; },
+    collapse: (id) => { ui.collapsed[id] = !isCollapsed(id); return 'view'; },
     sumBy: (id) => { ui.sumBy = id; return 'view'; },
     docsView: (id) => { ui.docsView = id; return 'view'; },
     addLink: () => { openLinkDialog(); return true; },
@@ -1807,6 +1818,7 @@ Rules:
 6. Use "today" from the Context for relative dates. Never invent facts. At most 30 actions.
 7. Match by meaning, not only by exact words. When the user asks to list, find or count things ("list baby food", "what snacks do I have", "show medicines", "anything for kids"), go through EVERY item, task and document and include each one that belongs to that kind of thing, even when the words differ: baby food includes baby formula, Cerelac, milk powder, baby cereal and purees; snacks include chips, namkeen, biscuits, chocolates and dry fruits; medicines include tablets, syrups, Crocin, vitamins. Also catch spelling variants and singular or plural. If something is only loosely related (for example a baby toy when asked for baby food), list it separately under "Possibly related". If nothing matches, say so and name the closest entries.
 8. Suitcase weights: use stats.weights and the weightKg of each entry in stats.perSuitcase, which are read from the weight the user wrote in the suitcase name. For "how much do my bags weigh", give each suitcase with its weight, the exact total from stats.weights.totalKg, and list the suitcases with no weight in their name as "weight not written". Never guess a weight. These are the weights the user noted, not live scale readings.`;
+const AI_SPOKEN_HINT = '(This is a spoken, hands-free conversation, so talk the way a friendly person would: casual and warm, short sentences, contractions like I\'ll and you\'ve, and no symbols, bullets, numbering or emoji. Start with the answer. Say lists as a sentence, for example "You\'ve got three tasks in General: book a cab, buy a SIM and print the tickets", with at most 6 entries, then say how many more are on the screen. Say weights and numbers plainly, like 91 kilos. When you propose changes, make the reply just one short friendly sentence of context, for example a name mapping like "I took Motion to mean Bhushan", or nothing at all; do not list the changes yourself because the app reads them out.)';
 const AI_EXAMPLES = [
     'List my tasks in General',
     'What is still not packed?',
@@ -2250,7 +2262,7 @@ async function aiAsk() {
     let result = null;
     renderAi();
     try {
-        const prompt = 'Context (current data):\n' + JSON.stringify(aiContext()) + '\n\nConversation so far:\n' + (history || '(none)') + '\n\nUser request:\n' + text + (A.vc && A.vc.on ? '\n\n(This is a spoken conversation. Keep the reply short and natural, with no symbols. For lists give at most 8 entries.)' : '');
+        const prompt = 'Context (current data):\n' + JSON.stringify(aiContext()) + '\n\nConversation so far:\n' + (history || '(none)') + '\n\nUser request:\n' + text + (A.vc && A.vc.on ? '\n\n' + AI_SPOKEN_HINT : '');
         const raw = await Promise.race([
             window.gemini.generate({ system: AI_SYSTEM, json: true, schema: AI_SCHEMA, prompt }),
             new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 60000))
@@ -2463,24 +2475,71 @@ const aiSpeechOk = () => !!(window.speechSynthesis && window.SpeechSynthesisUtte
 const aiWords = (s) => aiNorm(s).replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const aiPlain = (s) => String(s || '')
     .replace(/[\u{1F000}-\u{1FFFF}☀-➿←-⇿️‍]/gu, '')
-    .replace(/[“”"[\]]/g, '').replace(/→/g, ' to ').replace(/[•·]/g, ', ').replace(/\s+/g, ' ').trim();
+    .replace(/[“”"[\]]/g, '').replace(/→/g, ' to ').replace(/[•·]/g, ', ')
+    .replace(/(\d)\s*kgs?\b/gi, '$1 kilos').replace(/(\d)\s*lbs?\b/gi, '$1 pounds').replace(/&/g, ' and ')
+    .replace(/\s+/g, ' ').trim();
+
+// ---------- Choosing a natural voice ----------
+const VOICE_KEY = 'indiaTripVoice';
+function aiVoices() { try { return (window.speechSynthesis && window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || []; } catch (e) { return []; } }
+function aiVoiceScore(v) {
+    const lang = (navigator.language || 'en-US').toLowerCase(), vl = String(v.lang || '').toLowerCase().replace('_', '-'), n = String(v.name || '');
+    let sc = 0;
+    if (vl === lang) sc += 50; else if (vl.slice(0, 2) === lang.slice(0, 2)) sc += 30; else return -1000;
+    if (/premium|enhanced|neural|natural|siri/i.test(n)) sc += 45;
+    if (/google/i.test(n)) sc += 25;
+    if (/^(ava|samantha|zoe|evan|nicky|allison|serena|susan|tom|daniel|karen|moira)\b/i.test(n)) sc += 12;
+    if (/compact/i.test(n)) sc -= 30;
+    if (/^(fred|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i.test(n)) sc -= 100;
+    if (v.localService) sc += 4;
+    if (v.default) sc += 2;
+    return sc;
+}
+function aiPickVoice() {
+    const all = aiVoices(); if (!all.length) return null;
+    let saved = ''; try { saved = localStorage.getItem(VOICE_KEY) || ''; } catch (e) { /* ignore */ }
+    if (saved) { const hit = all.find((v) => v.name === saved); if (hit) return hit; }
+    return all.slice().sort((a, b) => aiVoiceScore(b) - aiVoiceScore(a))[0];
+}
+// Speak in sentences: each sentence gets its own rise and fall, which is what makes it sound like a person
+function aiChunks(t) {
+    const parts = String(t).match(/[^.!?]+[.!?]*\s*/g) || [String(t)], out = [];
+    parts.forEach((p) => {
+        p = p.trim(); if (!p) return;
+        while (p.length > 200) { const cut = Math.max(p.lastIndexOf(', ', 190), p.lastIndexOf(' and ', 190), p.lastIndexOf(' ', 190)); out.push(p.slice(0, cut > 60 ? cut : 190).trim()); p = p.slice(cut > 60 ? cut : 190).replace(/^[,\s]+/, ''); }
+        if (p) out.push(p);
+    });
+    return out;
+}
+let aiSpeakId = 0;
 
 function aiSpeak(text) {
     return new Promise((resolve) => {
         const synth = window.speechSynthesis, t = String(text || '').trim();
         if (!synth || !window.SpeechSynthesisUtterance || !t) { resolve(); return; }
         try { synth.cancel(); } catch (e) { /* ignore */ }
-        const u = new window.SpeechSynthesisUtterance(t);
-        u.lang = navigator.language || 'en-US';
-        let done = false, timer = null;
-        const fin = () => { if (done) return; done = true; clearTimeout(timer); resolve(); };
-        u.onend = fin; u.onerror = fin;
-        timer = setTimeout(fin, Math.min(90000, 4000 + t.length * 90));
-        try { synth.speak(u); } catch (e) { fin(); }
+        const id = (aiSpeakId += 1), chunks = aiChunks(t), voice = aiPickVoice();
+        let finished = false, idx = 0;
+        const end = () => { if (finished) return; finished = true; resolve(); };
+        const next = () => {
+            if (finished) return;
+            if (id !== aiSpeakId || idx >= chunks.length) { end(); return; }
+            const piece = chunks[idx]; idx += 1;
+            const u = new window.SpeechSynthesisUtterance(piece);
+            u.lang = (voice && voice.lang) || navigator.language || 'en-US';
+            if (voice) u.voice = voice;
+            u.rate = 1.04; u.pitch = 1;
+            let done = false, timer = null;
+            const fin = () => { if (done) return; done = true; clearTimeout(timer); setTimeout(next, 0); };
+            u.onend = fin; u.onerror = fin;
+            timer = setTimeout(fin, Math.min(30000, 3000 + piece.length * 90));
+            try { synth.speak(u); } catch (e) { fin(); }
+        };
+        next();
     });
 }
 
-function aiSpeakStop() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
+function aiSpeakStop() { aiSpeakId += 1; try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ } }
 
 // Listens for one spoken request. Resolves { text } when you stop talking, or { silent: true } if you say nothing.
 function aiListenOnce() {
@@ -2537,9 +2596,44 @@ function vcSpeakReply(text) {
     if (lines.length > 9) { more = lines.length - 8; lines = lines.slice(0, 8); }
     let out = lines.join('. ').replace(/([.,])\s*([.,])/g, '$1');
     if (out.length > 800) out = out.slice(0, 800).replace(/[^.]*$/, '');
-    if (more) out += '. And ' + more + ' more on the screen.';
+    if (more) out += '. And ' + more + ' more, which you can see on the screen.';
     return out;
 }
+
+// One action as a spoken phrase that follows "I'll ...", e.g. "add 2 cashew packs to the Red Bag for Sunil"
+function vcSayAction(a) {
+    const P = (v) => aiPlain(aiStr(v, 80));
+    const bagTxt = (b) => (AI_POOL.includes(aiNorm(b)) ? '' : ' to ' + P(b));
+    const dateTxt = (d) => { try { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); } catch (e) { return d; } };
+    switch (a.type) {
+        case 'add_task': return 'add ' + P(a.text) + ' to ' + (a.category ? P(a.category) : 'your tasks');
+        case 'add_task_category': return 'create a task category called ' + P(a.name);
+        case 'complete_task': return 'mark ' + P(a.text) + ' as done';
+        case 'update_task': return 'change the task ' + P(a.text) + (a.newText ? ' to ' + P(a.newText) : '') + (a.category ? ', and move it to ' + P(a.category) : '');
+        case 'delete_task': return 'delete the task ' + P(a.text);
+        case 'add_bag': return 'add a new suitcase called ' + P(a.name);
+        case 'rename_bag': return 'rename ' + P(a.name) + ' to ' + P(a.newName);
+        case 'add_person': return 'add ' + P(a.name) + ' as a new person';
+        case 'add_item': {
+            const q = Number(a.qty) > 1 ? Math.min(10, Math.round(a.qty)) + ' ' : '';
+            return 'add ' + q + P(a.name) + bagTxt(a.bag) + (a.person ? ' as a gift for ' + P(a.person) : '');
+        }
+        case 'update_item': return 'update ' + P(a.name) + (a.newName ? ', renaming it to ' + P(a.newName) : '') + (a.qty ? ', quantity ' + Math.round(a.qty) : '') + (a.giftFor ? (AI_NOGIFT.includes(aiNorm(a.giftFor)) ? ', not a gift' : ', as a gift for ' + P(a.giftFor)) : '');
+        case 'move_item': return 'move ' + P(a.name) + (AI_POOL.includes(aiNorm(a.bag)) ? ' out of its suitcase' : ' to ' + P(a.bag));
+        case 'set_item_packed': return 'mark ' + P(a.name) + ' as ' + (a.packed === false ? 'not packed' : 'packed');
+        case 'delete_item': return 'delete ' + P(a.name);
+        case 'add_trip_stop': return 'add ' + P(a.place) + ' to your trip' + (a.from ? ', ' + (a.to && a.to !== a.from ? 'from ' + dateTxt(a.from) + ' to ' + dateTxt(a.to) : 'on ' + dateTxt(a.from)) : '');
+        case 'delete_trip_stop': return 'remove ' + P(a.place) + ' from your trip';
+        case 'add_document': return 'add ' + P(a.name) + ' to your documents';
+        case 'delete_document': return 'delete the document ' + P(a.name);
+        case 'add_link': return 'save a link called ' + P(a.name);
+        case 'delete_link': return 'delete the link ' + P(a.name);
+        default: return aiPlain(aiDescribe(a));
+    }
+}
+
+let vcVariant = 0;
+const vcPick = (list) => list[(vcVariant += 1) % list.length];
 
 function vcProposalText(m) {
     const dry = applyAiActions(JSON.parse(JSON.stringify(state)), m.actions, m.pick);
@@ -2548,12 +2642,18 @@ function vcProposalText(m) {
     const del = good.filter((x) => AI_DELETES.includes(x.a.type)).length;
     let t = vcSpeakReply(m.text);
     if (good.length) {
-        t += ' I will: ' + good.slice(0, 5).map((x) => aiPlain(aiDescribe(x.a))).join('. Then, ') + (good.length > 5 ? '. Plus ' + (good.length - 5) + ' more.' : '.');
-        t += del ? ' This deletes ' + del + ' thing' + (del === 1 ? '' : 's') + '. Say yes delete to confirm, or cancel.' : ' Say apply, or cancel.';
+        const ph = good.slice(0, 5).map((x) => vcSayAction(x.a));
+        let list;
+        if (ph.length === 1) list = ph[0];
+        else list = ph.slice(0, -1).join(', then ') + ', and then ' + ph[ph.length - 1];
+        t += ' ' + vcPick(["Okay, I'll ", "Sure, I'll ", "Got it, I'll "]) + list + (good.length > 5 ? ', plus ' + (good.length - 5) + ' more.' : '.');
+        t += del
+            ? ' Heads up, that deletes ' + (del === 1 ? 'one thing' : del + ' things') + '. If you\'re sure, say yes delete. Otherwise say cancel.'
+            : ' ' + vcPick(['Want me to go ahead?', 'Shall I do it?', 'Sound good?']);
     }
-    if (bad.length) t += ' I could not do ' + bad.length + ': ' + aiPlain(bad[0].r.msg) + '.';
-    if (!good.length) t += ' Nothing can be applied. Tell me more, or say cancel.';
-    return t;
+    if (bad.length) t += ' ' + (good.length ? 'One thing I can\'t do: ' : 'I can\'t do that: ') + aiPlain(bad[0].r.msg) + '.';
+    if (!good.length) t += ' So nothing to apply yet. Tell me a bit more, or say cancel.';
+    return t.trim();
 }
 
 function vcPhase(p) { if (ui.ai.vc) { ui.ai.vc.phase = p; renderAi(true); } }
@@ -2578,13 +2678,13 @@ async function vcStart() {
     renderAi(true);
     const run = A.vc.run;
     // The first sentence is spoken inside your tap, which is what lets phones play sound.
-    await aiSpeak('Voice chat is on. Go ahead, I am listening. Say goodbye to stop.');
+    await aiSpeak("Hi, voice chat is on. Go ahead, I'm listening. Just say goodbye when you're done.");
     vcLoop(run);
 }
 
 async function vcLoop(run) {
     const A = ui.ai, alive = () => !!(A.vc && A.vc.on && A.vc.run === run);
-    const stopMsg = 'I could not keep listening, so I stopped. Allow the microphone for this site, then tap voice chat again.';
+    const stopMsg = "Sorry, I couldn't keep listening, so I've stopped. Allow the microphone for this site, then tap voice chat again.";
     let silent = 0;
     while (alive()) {
         vcPhase('listening');
@@ -2594,8 +2694,8 @@ async function vcLoop(run) {
         const said = (r.text || '').trim();
         if (!said) {
             silent += 1;
-            if (silent === 1) { vcPhase('speaking'); await aiSpeak('Are you still there?'); continue; }
-            await vcEnd('I did not hear anything, so I am stopping. Tap voice chat to start again.'); return;
+            if (silent === 1) { vcPhase('speaking'); await aiSpeak('Hello? Are you still there?'); continue; }
+            await vcEnd("I didn't hear anything, so I'll stop here. Tap voice chat whenever you want to talk again."); return;
         }
         silent = 0;
         const w = aiWords(said), n = w.split(' ').length;
@@ -2604,24 +2704,33 @@ async function vcLoop(run) {
         if (pend && intent) {
             const hasDel = pend.actions.some((a, i) => pend.pick[i] && AI_DELETES.includes(a.type));
             vcPhase('speaking');
-            if (intent === 'cancel') { pend.status = 'dismissed'; renderAi(true); await aiSpeak('Okay, cancelled.'); continue; }
-            if (hasDel && intent === 'apply') { await aiSpeak('That includes a deletion. Say yes delete to confirm, or cancel.'); continue; }
+            if (intent === 'cancel') { pend.status = 'dismissed'; renderAi(true); await aiSpeak(vcPick(['No problem, I cancelled that.', 'Okay, never mind.', 'Sure, cancelled.'])); continue; }
+            if (hasDel && intent === 'apply') { await aiSpeak("Careful, that one deletes something. Say yes delete if you're sure, or cancel."); continue; }
             const res = aiApply(pend.id, true);
             await aiSpeak(res && res.ok
-                ? 'Done. ' + res.ok + ' change' + (res.ok === 1 ? '' : 's') + ' applied.' + (res.bad ? ' ' + res.bad + ' could not be done.' : '') + ' You can say undo.'
-                : 'Nothing could be applied.');
+                ? vcPick(['Done.', 'All set.', 'Okay, done.']) + ' ' + (res.ok === 1 ? 'I made that change.' : 'I made ' + res.ok + ' changes.') + (res.bad ? ' ' + res.bad + ' didn\'t work out.' : '') + ' Say undo if you change your mind.'
+                : "Hmm, I couldn't apply that.");
             continue;
         }
-        if (n <= 4 && /^undo\b/.test(w)) { const ok = aiUndo(true); vcPhase('speaking'); await aiSpeak(ok ? 'Undone.' : 'There is nothing to undo.'); continue; }
-        if (n <= 6 && /^(goodbye|bye|that is all|that's all|thats all|exit|quit|end|stop|we are done|i am done|i'm done)\b/.test(w)) { await vcEnd('Okay, goodbye.'); return; }
+        if (n <= 4 && /^undo\b/.test(w)) { const ok = aiUndo(true); vcPhase('speaking'); await aiSpeak(ok ? 'Okay, undone.' : "There's nothing to undo."); continue; }
+        if (n <= 6 && /^(goodbye|bye|that is all|that's all|thats all|exit|quit|end|stop|we are done|i am done|i'm done)\b/.test(w)) { await vcEnd('Okay, talk to you later.'); return; }
         A.prompt = said;
         vcPhase('thinking');
         const m = await aiAsk();
         if (!alive()) return;
         vcPhase('speaking');
-        if (!m) { await aiSpeak(aiPlain(A.error) || 'Sorry, something went wrong.'); continue; }
+        if (!m) { await aiSpeak(aiPlain(A.error) || 'Sorry, something went wrong. Could you say that again?'); continue; }
         await aiSpeak(m.status === 'pending' ? vcProposalText(m) : vcSpeakReply(m.text));
     }
+}
+
+function aiVoicePickerHtml() {
+    if (!aiSpeechOk()) return '';
+    const lang = (navigator.language || 'en-US').slice(0, 2).toLowerCase();
+    const list = aiVoices().filter((v) => String(v.lang || '').slice(0, 2).toLowerCase() === lang).sort((a, b) => aiVoiceScore(b) - aiVoiceScore(a));
+    if (list.length < 2) return '';
+    let saved = ''; try { saved = localStorage.getItem(VOICE_KEY) || ''; } catch (e) { /* ignore */ }
+    return `<label class="ai-voicepick">🔊 Voice <select id="aiVoicePick" aria-label="Spoken voice"><option value="">Auto (best available)</option>${list.map((v) => `<option value="${esc(v.name)}" ${v.name === saved ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></label>`;
 }
 
 function renderAi(keepScroll) {
@@ -2645,12 +2754,14 @@ function renderAi(keepScroll) {
             <button class="btn ai-vcbtn ${vcOn ? 'on' : ''} ${aiVoiceOk() && aiSpeechOk() ? '' : 'off'}" id="aiVoice" data-act="aiVoice" aria-label="${vcOn ? 'Stop voice chat' : 'Start voice chat'}">${vcOn ? '⏹' : '🎧'}</button>
             <button class="btn ai-mic ${A.listening ? 'on' : ''} ${aiVoiceOk() ? '' : 'off'}" id="aiMic" data-act="aiMic" aria-label="${A.listening ? 'Stop listening' : 'Speak'}">${A.listening ? '⏹ Listening…' : '🎤'}</button>
             <button class="btn primary" data-act="aiAsk" ${A.busy ? 'disabled' : ''}>✨ Ask</button></div>
+        ${aiVoicePickerHtml()}
         <div class="ai-fine">Your checklist text is sent to Google Gemini. Booking numbers are masked. Model: ${esc(window.gemini ? window.gemini.model : ((window.GEMINI_CONFIG || {}).model || ''))} · Voice: ${aiVoiceOk() ? 'available' : 'not available in this browser'} · 🎧 voice chat: ${aiVoiceOk() && aiSpeechOk() ? 'available' : 'not available'}</div>`;
     const t = $('aiThread');
     if (t) t.scrollTop = keepScroll ? prev : t.scrollHeight;
     aiLayout();
 }
 
+if (window.speechSynthesis && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', () => { try { if ($('aiDialog').open) renderAi(true); } catch (e) { /* ignore */ } });
 function openAi() {
     ui.ai.error = '';
     ui.ai.min = false;
@@ -2738,6 +2849,10 @@ $('taskForm').addEventListener('submit', saveTaskDialog);
 $('catForm').addEventListener('submit', saveCatDialog);
 document.addEventListener('change', (e) => { if (e.target.id === 'taskCat') ui.taskCat = e.target.value; });
 document.addEventListener('change', (e) => {
+    if (e.target.id === 'aiVoicePick') {
+        try { if (e.target.value) localStorage.setItem(VOICE_KEY, e.target.value); else localStorage.removeItem(VOICE_KEY); } catch (err) { /* ignore */ }
+        aiSpeak("Hi, this is how I'll sound. Is this better?");
+    }
     if (e.target.id === 'quickBag') ui.quickBag = e.target.value;
     if (e.target.id === 'quickPerson') ui.quickPerson = e.target.value;
 });
